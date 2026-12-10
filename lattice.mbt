@@ -134,7 +134,7 @@ pub fn[T : Lattice] advance_by(time : T, frontier : Antichain[T]) -> T {
 pub extend Product with Eq::{equal, not_equal}
 
 ///|
-pub extend Product with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend Product with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend Product with Debug::{to_repr}

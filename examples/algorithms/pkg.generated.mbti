@@ -25,13 +25,13 @@ pub(all) struct MinSum {
 pub fn MinSum::MinSum(UInt32) -> Self
 pub fn MinSum::compare(Self, Self) -> Int32
 pub fn MinSum::equal(Self, Self) -> Bool
+pub fn MinSum::ge(Self, Self) -> Bool
+pub fn MinSum::gt(Self, Self) -> Bool
 pub fn MinSum::is_zero(Self) -> Bool
+pub fn MinSum::le(Self, Self) -> Bool
+pub fn MinSum::lt(Self, Self) -> Bool
 pub fn MinSum::multiply(Self, Self) -> Self
 pub fn MinSum::not_equal(Self, Self) -> Bool
-pub fn MinSum::op_ge(Self, Self) -> Bool
-pub fn MinSum::op_gt(Self, Self) -> Bool
-pub fn MinSum::op_le(Self, Self) -> Bool
-pub fn MinSum::op_lt(Self, Self) -> Bool
 pub fn MinSum::plus(Self, Self) -> Self
 pub fn MinSum::to_repr(Self) -> @debug.Repr
 pub impl @differential.Semigroup for MinSum

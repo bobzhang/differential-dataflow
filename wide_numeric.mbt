@@ -116,7 +116,7 @@ pub impl Abelian for Int128 with fn negate(self) {
 pub extend Int128 with Eq::{equal, not_equal}
 
 ///|
-pub extend Int128 with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend Int128 with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend Int128 with Debug::{to_repr}
@@ -246,7 +246,7 @@ pub impl Monoid for UInt128 with fn zero() {
 pub extend UInt128 with Eq::{equal, not_equal}
 
 ///|
-pub extend UInt128 with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend UInt128 with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend UInt128 with Debug::{to_repr}

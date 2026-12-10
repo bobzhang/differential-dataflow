@@ -441,18 +441,18 @@ pub fn Duration::Duration(UInt64, nanoseconds? : UInt32) -> Self
 pub fn Duration::checked_add(Self, Self) -> Self?
 pub fn Duration::compare(Self, Self) -> Int32
 pub fn Duration::equal(Self, Self) -> Bool
+pub fn Duration::ge(Self, Self) -> Bool
+pub fn Duration::gt(Self, Self) -> Bool
 pub fn Duration::hash(Self) -> Int32
 pub fn Duration::hash_combine(Self, Hasher) -> Unit
 pub fn Duration::join(Self, Self) -> Self
+pub fn Duration::le(Self, Self) -> Bool
 pub fn Duration::less_equal(Self, Self) -> Bool
+pub fn Duration::lt(Self, Self) -> Bool
 pub fn Duration::meet(Self, Self) -> Self
 pub fn Duration::minimum() -> Self
 pub fn Duration::nanoseconds(Self) -> UInt32
 pub fn Duration::not_equal(Self, Self) -> Bool
-pub fn Duration::op_ge(Self, Self) -> Bool
-pub fn Duration::op_gt(Self, Self) -> Bool
-pub fn Duration::op_le(Self, Self) -> Bool
-pub fn Duration::op_lt(Self, Self) -> Bool
 pub fn Duration::seconds(Self) -> UInt64
 pub fn Duration::to_repr(Self) -> @debug.Repr
 pub impl Lattice for Duration
@@ -503,22 +503,22 @@ pub fn Int128::checked_add(Self, Self) -> Self?
 pub fn Int128::compare(Self, Self) -> Int32
 pub fn Int128::equal(Self, Self) -> Bool
 pub fn Int128::from_words(Int64, UInt64) -> Self
+pub fn Int128::ge(Self, Self) -> Bool
+pub fn Int128::gt(Self, Self) -> Bool
 pub fn Int128::hash(Self) -> Int32
 pub fn Int128::hash_combine(Self, Hasher) -> Unit
 pub fn Int128::hash_into(Self, FnvHasher) -> Unit
 pub fn Int128::is_zero(Self) -> Bool
 pub fn Int128::join(Self, Self) -> Self
+pub fn Int128::le(Self, Self) -> Bool
 pub fn Int128::less_equal(Self, Self) -> Bool
+pub fn Int128::lt(Self, Self) -> Bool
 pub fn Int128::meet(Self, Self) -> Self
 pub fn Int128::minimum() -> Self
 pub fn Int128::multiply(Self, Self) -> Self
 pub fn Int128::negate(Self) -> Self
 pub fn Int128::not_equal(Self, Self) -> Bool
 pub fn Int128::one() -> Self
-pub fn Int128::op_ge(Self, Self) -> Bool
-pub fn Int128::op_gt(Self, Self) -> Bool
-pub fn Int128::op_le(Self, Self) -> Bool
-pub fn Int128::op_lt(Self, Self) -> Bool
 pub fn Int128::plus(Self, Self) -> Self
 pub fn Int128::to_repr(Self) -> @debug.Repr
 pub fn Int128::to_string(Self) -> String
@@ -542,22 +542,22 @@ pub fn Int8::Int8(Int32) -> Self
 pub fn Int8::checked_add(Self, Self) -> Self?
 pub fn Int8::compare(Self, Self) -> Int32
 pub fn Int8::equal(Self, Self) -> Bool
+pub fn Int8::ge(Self, Self) -> Bool
+pub fn Int8::gt(Self, Self) -> Bool
 pub fn Int8::hash(Self) -> Int32
 pub fn Int8::hash_combine(Self, Hasher) -> Unit
 pub fn Int8::hash_into(Self, FnvHasher) -> Unit
 pub fn Int8::is_zero(Self) -> Bool
 pub fn Int8::join(Self, Self) -> Self
+pub fn Int8::le(Self, Self) -> Bool
 pub fn Int8::less_equal(Self, Self) -> Bool
+pub fn Int8::lt(Self, Self) -> Bool
 pub fn Int8::meet(Self, Self) -> Self
 pub fn Int8::minimum() -> Self
 pub fn Int8::multiply(Self, Self) -> Self
 pub fn Int8::negate(Self) -> Self
 pub fn Int8::not_equal(Self, Self) -> Bool
 pub fn Int8::one() -> Self
-pub fn Int8::op_ge(Self, Self) -> Bool
-pub fn Int8::op_gt(Self, Self) -> Bool
-pub fn Int8::op_le(Self, Self) -> Bool
-pub fn Int8::op_lt(Self, Self) -> Bool
 pub fn Int8::plus(Self, Self) -> Self
 pub fn Int8::to_int(Self) -> Int32
 pub fn Int8::to_repr(Self) -> @debug.Repr
@@ -680,15 +680,15 @@ pub struct PointStamp[T] {
 pub fn[T : Timestamp] PointStamp::PointStamp(Array[T]) -> Self[T]
 pub fn[T : Compare] PointStamp::compare(Self[T], Self[T]) -> Int32
 pub fn[T : Eq] PointStamp::equal(Self[T], Self[T]) -> Bool
+pub fn[T : Compare] PointStamp::ge(Self[T], Self[T]) -> Bool
+pub fn[T : Compare] PointStamp::gt(Self[T], Self[T]) -> Bool
 pub fn[T : Timestamp] PointStamp::join(Self[T], Self[T]) -> Self[T]
+pub fn[T : Compare] PointStamp::le(Self[T], Self[T]) -> Bool
 pub fn[T : Timestamp] PointStamp::less_equal(Self[T], Self[T]) -> Bool
+pub fn[T : Compare] PointStamp::lt(Self[T], Self[T]) -> Bool
 pub fn[T : Timestamp] PointStamp::meet(Self[T], Self[T]) -> Self[T]
 pub fn[T : Timestamp] PointStamp::minimum() -> Self[T]
 pub fn[T : Eq] PointStamp::not_equal(Self[T], Self[T]) -> Bool
-pub fn[T : Compare] PointStamp::op_ge(Self[T], Self[T]) -> Bool
-pub fn[T : Compare] PointStamp::op_gt(Self[T], Self[T]) -> Bool
-pub fn[T : Compare] PointStamp::op_le(Self[T], Self[T]) -> Bool
-pub fn[T : Compare] PointStamp::op_lt(Self[T], Self[T]) -> Bool
 pub fn[T] PointStamp::to_array(Self[T]) -> Array[T]
 pub fn[T : @debug.Debug] PointStamp::to_repr(Self[T]) -> @debug.Repr
 pub impl[T : Timestamp] Lattice for PointStamp[T]
@@ -703,11 +703,11 @@ pub fn[S] PointStampSummary::PointStampSummary(Array[S], retain? : Int32) -> Sel
 pub fn[S] PointStampSummary::actions(Self[S]) -> Array[S]
 pub fn[S : Compare] PointStampSummary::compare(Self[S], Self[S]) -> Int32
 pub fn[S : Eq] PointStampSummary::equal(Self[S], Self[S]) -> Bool
+pub fn[S : Compare] PointStampSummary::ge(Self[S], Self[S]) -> Bool
+pub fn[S : Compare] PointStampSummary::gt(Self[S], Self[S]) -> Bool
+pub fn[S : Compare] PointStampSummary::le(Self[S], Self[S]) -> Bool
+pub fn[S : Compare] PointStampSummary::lt(Self[S], Self[S]) -> Bool
 pub fn[S : Eq] PointStampSummary::not_equal(Self[S], Self[S]) -> Bool
-pub fn[S : Compare] PointStampSummary::op_ge(Self[S], Self[S]) -> Bool
-pub fn[S : Compare] PointStampSummary::op_gt(Self[S], Self[S]) -> Bool
-pub fn[S : Compare] PointStampSummary::op_le(Self[S], Self[S]) -> Bool
-pub fn[S : Compare] PointStampSummary::op_lt(Self[S], Self[S]) -> Bool
 pub fn[S] PointStampSummary::retain(Self[S]) -> Int32?
 pub fn[S : @debug.Debug] PointStampSummary::to_repr(Self[S]) -> @debug.Repr
 pub impl[S : Compare] Compare for PointStampSummary[S]
@@ -741,15 +741,15 @@ pub(all) struct Product[A, B] {
 pub fn[A, B] Product::Product(A, B) -> Self[A, B]
 pub fn[A : Compare, B : Compare] Product::compare(Self[A, B], Self[A, B]) -> Int32
 pub fn[A : Eq, B : Eq] Product::equal(Self[A, B], Self[A, B]) -> Bool
+pub fn[A : Compare, B : Compare] Product::ge(Self[A, B], Self[A, B]) -> Bool
+pub fn[A : Compare, B : Compare] Product::gt(Self[A, B], Self[A, B]) -> Bool
 pub fn[A : Lattice, B : Lattice] Product::join(Self[A, B], Self[A, B]) -> Self[A, B]
+pub fn[A : Compare, B : Compare] Product::le(Self[A, B], Self[A, B]) -> Bool
 pub fn[A : Lattice, B : Lattice] Product::less_equal(Self[A, B], Self[A, B]) -> Bool
+pub fn[A : Compare, B : Compare] Product::lt(Self[A, B], Self[A, B]) -> Bool
 pub fn[A : Lattice, B : Lattice] Product::meet(Self[A, B], Self[A, B]) -> Self[A, B]
 pub fn[A : Timestamp, B : Timestamp] Product::minimum() -> Self[A, B]
 pub fn[A : Eq, B : Eq] Product::not_equal(Self[A, B], Self[A, B]) -> Bool
-pub fn[A : Compare, B : Compare] Product::op_ge(Self[A, B], Self[A, B]) -> Bool
-pub fn[A : Compare, B : Compare] Product::op_gt(Self[A, B], Self[A, B]) -> Bool
-pub fn[A : Compare, B : Compare] Product::op_le(Self[A, B], Self[A, B]) -> Bool
-pub fn[A : Compare, B : Compare] Product::op_lt(Self[A, B], Self[A, B]) -> Bool
 pub fn[A : @debug.Debug, B : @debug.Debug] Product::to_repr(Self[A, B]) -> @debug.Repr
 pub impl[A : Lattice, B : Lattice] Lattice for Product[A, B]
 pub impl[A : Timestamp, B : Timestamp] Timestamp for Product[A, B]
@@ -872,15 +872,15 @@ pub struct SingletonDiff[R] {
 pub fn[R] SingletonDiff::SingletonDiff(R) -> Self[R]
 pub fn[R : Compare] SingletonDiff::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] SingletonDiff::equal(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] SingletonDiff::ge(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] SingletonDiff::gt(Self[R], Self[R]) -> Bool
 pub fn[R : Hash] SingletonDiff::hash(Self[R]) -> Int32
 pub fn[R : Hash] SingletonDiff::hash_combine(Self[R], Hasher) -> Unit
 pub fn[R : Semigroup] SingletonDiff::is_zero(Self[R]) -> Bool
+pub fn[R : Compare] SingletonDiff::le(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] SingletonDiff::lt(Self[R], Self[R]) -> Bool
 pub fn[R : Abelian] SingletonDiff::negate(Self[R]) -> Self[R]
 pub fn[R : Eq] SingletonDiff::not_equal(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] SingletonDiff::op_ge(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] SingletonDiff::op_gt(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] SingletonDiff::op_le(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] SingletonDiff::op_lt(Self[R], Self[R]) -> Bool
 pub fn[R : Semigroup] SingletonDiff::plus(Self[R], Self[R]) -> Self[R]
 pub fn[R, S, O] SingletonDiff::scale(Self[R], S, (R, S) -> O) -> Self[O]
 pub fn[R : @debug.Debug] SingletonDiff::to_repr(Self[R]) -> @debug.Repr
@@ -1058,20 +1058,20 @@ pub fn UInt128::checked_add(Self, Self) -> Self?
 pub fn UInt128::compare(Self, Self) -> Int32
 pub fn UInt128::equal(Self, Self) -> Bool
 pub fn UInt128::from_words(UInt64, UInt64) -> Self
+pub fn UInt128::ge(Self, Self) -> Bool
+pub fn UInt128::gt(Self, Self) -> Bool
 pub fn UInt128::hash(Self) -> Int32
 pub fn UInt128::hash_combine(Self, Hasher) -> Unit
 pub fn UInt128::hash_into(Self, FnvHasher) -> Unit
 pub fn UInt128::is_zero(Self) -> Bool
 pub fn UInt128::join(Self, Self) -> Self
+pub fn UInt128::le(Self, Self) -> Bool
 pub fn UInt128::less_equal(Self, Self) -> Bool
+pub fn UInt128::lt(Self, Self) -> Bool
 pub fn UInt128::meet(Self, Self) -> Self
 pub fn UInt128::minimum() -> Self
 pub fn UInt128::multiply(Self, Self) -> Self
 pub fn UInt128::not_equal(Self, Self) -> Bool
-pub fn UInt128::op_ge(Self, Self) -> Bool
-pub fn UInt128::op_gt(Self, Self) -> Bool
-pub fn UInt128::op_le(Self, Self) -> Bool
-pub fn UInt128::op_lt(Self, Self) -> Bool
 pub fn UInt128::plus(Self, Self) -> Self
 pub fn UInt128::to_repr(Self) -> @debug.Repr
 pub fn UInt128::to_string(Self) -> String
@@ -1126,13 +1126,13 @@ pub struct VectorDiff[R] {
 pub fn[R] VectorDiff::VectorDiff(Array[R]) -> Self[R]
 pub fn[R : Compare] VectorDiff::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] VectorDiff::equal(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] VectorDiff::ge(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] VectorDiff::gt(Self[R], Self[R]) -> Bool
 pub fn[R : Semigroup] VectorDiff::is_zero(Self[R]) -> Bool
+pub fn[R : Compare] VectorDiff::le(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] VectorDiff::lt(Self[R], Self[R]) -> Bool
 pub fn[R : Abelian] VectorDiff::negate(Self[R]) -> Self[R]
 pub fn[R : Eq] VectorDiff::not_equal(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] VectorDiff::op_ge(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] VectorDiff::op_gt(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] VectorDiff::op_le(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] VectorDiff::op_lt(Self[R], Self[R]) -> Bool
 pub fn[R : Semigroup] VectorDiff::plus(Self[R], Self[R]) -> Self[R]
 pub fn[R, S, T] VectorDiff::scale(Self[R], S, (R, S) -> T) -> Self[T]
 pub fn[R] VectorDiff::to_array(Self[R]) -> Array[R]
@@ -1189,17 +1189,17 @@ pub struct Wrapping[R] {
 pub fn[R] Wrapping::Wrapping(R) -> Self[R]
 pub fn[R : Compare] Wrapping::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] Wrapping::equal(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] Wrapping::ge(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] Wrapping::gt(Self[R], Self[R]) -> Bool
 pub fn[R : Hash] Wrapping::hash(Self[R]) -> Int32
 pub fn[R : Hash] Wrapping::hash_combine(Self[R], Hasher) -> Unit
 pub fn[R : Semigroup] Wrapping::is_zero(Self[R]) -> Bool
+pub fn[R : Compare] Wrapping::le(Self[R], Self[R]) -> Bool
+pub fn[R : Compare] Wrapping::lt(Self[R], Self[R]) -> Bool
 pub fn[R : Ring] Wrapping::multiply(Self[R], Self[R]) -> Self[R]
 pub fn[R : Abelian] Wrapping::negate(Self[R]) -> Self[R]
 pub fn[R : Eq] Wrapping::not_equal(Self[R], Self[R]) -> Bool
 pub fn[R : Ring] Wrapping::one() -> Self[R]
-pub fn[R : Compare] Wrapping::op_ge(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] Wrapping::op_gt(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] Wrapping::op_le(Self[R], Self[R]) -> Bool
-pub fn[R : Compare] Wrapping::op_lt(Self[R], Self[R]) -> Bool
 pub fn[R : Semigroup] Wrapping::plus(Self[R], Self[R]) -> Self[R]
 pub fn[R : @debug.Debug] Wrapping::to_repr(Self[R]) -> @debug.Repr
 pub fn[R] Wrapping::value(Self[R]) -> R
