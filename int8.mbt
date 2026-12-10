@@ -91,7 +91,7 @@ pub fn SummaryDomain::int8() -> SummaryDomain[Int8, Int8] {
 pub extend Int8 with Eq::{equal, not_equal}
 
 ///|
-pub extend Int8 with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend Int8 with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend Int8 with Debug::{to_repr}

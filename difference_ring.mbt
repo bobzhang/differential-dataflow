@@ -110,7 +110,7 @@ pub impl[R : Ring] Ring for Wrapping[R] with fn multiply(self, other) {
 pub extend Wrapping with Eq::{equal, not_equal}
 
 ///|
-pub extend Wrapping with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend Wrapping with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend Wrapping with Debug::{to_repr}

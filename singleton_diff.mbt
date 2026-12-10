@@ -48,7 +48,7 @@ pub fn[R, S, O] SingletonDiff::scale(
 pub extend SingletonDiff with Eq::{equal, not_equal}
 
 ///|
-pub extend SingletonDiff with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend SingletonDiff with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend SingletonDiff with Debug::{to_repr}

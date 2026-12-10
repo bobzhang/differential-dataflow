@@ -331,7 +331,7 @@ pub extend PointStamp with Timestamp::{minimum}
 pub extend PointStamp with Eq::{equal, not_equal}
 
 ///|
-pub extend PointStamp with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend PointStamp with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend PointStamp with Debug::{to_repr}
@@ -340,7 +340,7 @@ pub extend PointStamp with Debug::{to_repr}
 pub extend PointStampSummary with Eq::{equal, not_equal}
 
 ///|
-pub extend PointStampSummary with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend PointStampSummary with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend PointStampSummary with Debug::{to_repr}

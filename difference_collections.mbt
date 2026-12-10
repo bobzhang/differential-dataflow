@@ -150,7 +150,7 @@ pub fn[R, S, T] VectorDiff::scale(
 pub extend VectorDiff with Eq::{equal, not_equal}
 
 ///|
-pub extend VectorDiff with Compare::{compare, op_lt, op_le, op_gt, op_ge}
+pub extend VectorDiff with Compare::{compare, lt, le, gt, ge}
 
 ///|
 pub extend VectorDiff with Debug::{to_repr}
