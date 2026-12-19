@@ -16,17 +16,17 @@ priv struct SharedTrace[D, T, R] {
 
 ///|
 /// A writer seals contiguous intervals; compaction is governed by all live readers.
-pub struct TraceWriter[D, T, R] {
-  priv shared : SharedTrace[D, T, R]
+struct TraceWriter[D, T, R] {
+  shared : SharedTrace[D, T, R]
 }
 
 ///|
 /// An independently owned trace reader. Clone to retain a separate compaction
 /// capability, and release explicitly when the reader is no longer needed.
-pub struct TraceAgent[D, T, R] {
-  priv shared : SharedTrace[D, T, R]
-  priv id : Int32
-  priv mut live : Bool
+struct TraceAgent[D, T, R] {
+  shared : SharedTrace[D, T, R]
+  id : Int32
+  mut live : Bool
 }
 
 ///|

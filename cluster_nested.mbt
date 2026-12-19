@@ -1,8 +1,8 @@
 ///|
 /// A nested timestamp domain coordinated by the same distributed cluster.
-pub struct DistributedNestedScope[A, B, S, U] {
-  priv nested : NestedScope[A, B, S, U]
-  priv child : DistributedScope[Product[A, B], Product[S, U]]
+struct DistributedNestedScope[A, B, S, U] {
+  nested : NestedScope[A, B, S, U]
+  child : DistributedScope[Product[A, B], Product[S, U]]
 }
 
 ///|

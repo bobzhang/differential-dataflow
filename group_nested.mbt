@@ -1,7 +1,7 @@
 ///|
-pub struct NestedScopeGroup[A, B, S, U] {
-  priv nested : Array[NestedScope[A, B, S, U]]
-  priv child : ScopeGroup[Product[A, B], Product[S, U]]
+struct NestedScopeGroup[A, B, S, U] {
+  nested : Array[NestedScope[A, B, S, U]]
+  child : ScopeGroup[Product[A, B], Product[S, U]]
 }
 
 ///|

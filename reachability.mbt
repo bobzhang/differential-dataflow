@@ -1,8 +1,8 @@
 ///|
 /// Vertices represent individual operator ports; edges carry timestamp summaries.
-pub struct ProgressGraph[T, S] {
-  priv domain : SummaryDomain[T, S]
-  priv edges : Array[Array[(Int32, S)]]
+struct ProgressGraph[T, S] {
+  domain : SummaryDomain[T, S]
+  edges : Array[Array[(Int32, S)]]
 }
 
 ///|
@@ -36,9 +36,9 @@ pub fn[T, S] ProgressGraph::connect(
 }
 
 ///|
-pub struct Reachability[T, S] {
-  priv domain : SummaryDomain[T, S]
-  priv paths : Array[Array[Array[S]]]
+struct Reachability[T, S] {
+  domain : SummaryDomain[T, S]
+  paths : Array[Array[Array[S]]]
 }
 
 ///|
@@ -113,10 +113,10 @@ pub fn[T, S] Reachability::summaries(
 }
 
 ///|
-pub struct ProgressTracker[T, S] {
-  priv reachability : Reachability[T, S]
-  priv counts : ChangeBatch[(Int32, T)]
-  priv mut frontiers : Array[Antichain[T]]
+struct ProgressTracker[T, S] {
+  reachability : Reachability[T, S]
+  counts : ChangeBatch[(Int32, T)]
+  mut frontiers : Array[Antichain[T]]
 }
 
 ///|

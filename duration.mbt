@@ -1,9 +1,9 @@
 ///|
 /// Rust Duration-compatible timestamp: unsigned seconds and subsecond nanoseconds.
 #derive(Eq, Compare, Debug, Hash)
-pub struct Duration {
-  priv seconds : UInt64
-  priv nanos : UInt32
+struct Duration {
+  seconds : UInt64
+  nanos : UInt32
 }
 
 ///|

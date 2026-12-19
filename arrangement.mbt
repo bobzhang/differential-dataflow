@@ -1,8 +1,8 @@
 ///|
 /// A shared, sealed key/value index and its consolidated update stream.
-pub struct Arranged[K, V, T, R] {
-  priv collection : Collection[(K, V), T, R]
-  priv trace : TraceAgent[(K, V), T, R]
+struct Arranged[K, V, T, R] {
+  collection : Collection[(K, V), T, R]
+  trace : TraceAgent[(K, V), T, R]
 }
 
 ///|

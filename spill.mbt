@@ -1,7 +1,7 @@
 ///|
 /// A persistent immutable byte handle. A failed load must abort, as in upstream.
-pub struct BytesSource {
-  priv read : () -> Bytes
+struct BytesSource {
+  read : () -> Bytes
 }
 
 ///|
@@ -16,8 +16,8 @@ pub fn BytesSource::load(self : BytesSource) -> Bytes {
 
 ///|
 /// Store bytes and return a handle that can reproduce them after this call.
-pub struct BytesStore {
-  priv write : (Bytes) -> BytesSource
+struct BytesStore {
+  write : (Bytes) -> BytesSource
 }
 
 ///|
@@ -50,17 +50,17 @@ pub extend SpillStats with Debug::{to_repr}
 /// Explicit per-worker high-water-mark policy. Resident budget is not reclaimed
 /// when old batches disappear, matching upstream. Readers cache at most one page
 /// each; counters are cumulative. The codec is an application-selected encoding.
-pub struct SpillPolicy[D, T, R] {
-  priv budget : Int64
-  priv chunk_size : Int32
-  priv store : BytesStore
-  priv encode : (Array[(D, T, R)]) -> Bytes
-  priv decode : (BytesView) -> Array[(D, T, R)]?
-  priv mut resident : Int64
-  priv mut spilled_chunks : Int64
-  priv mut spilled_records : Int64
-  priv mut fetched_chunks : Int64
-  priv mut bytes_written : Int64
+struct SpillPolicy[D, T, R] {
+  budget : Int64
+  chunk_size : Int32
+  store : BytesStore
+  encode : (Array[(D, T, R)]) -> Bytes
+  decode : (BytesView) -> Array[(D, T, R)]?
+  mut resident : Int64
+  mut spilled_chunks : Int64
+  mut spilled_records : Int64
+  mut fetched_chunks : Int64
+  mut bytes_written : Int64
 }
 
 ///|

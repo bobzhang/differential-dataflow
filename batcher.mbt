@@ -1,12 +1,12 @@
 ///|
 /// Collect updates in geometrically sized sorted chains, then seal intervals at
 /// arbitrary antichain frontiers. The explicit minimum adapts Rust Timestamp.
-pub struct Batcher[D, T, R] {
-  priv logger : TraceLogger?
-  priv chains : Array[Array[(D, T, R)]]
-  priv minimum : T
-  priv mut lower : Antichain[T]
-  priv mut retained_frontier : Antichain[T]
+struct Batcher[D, T, R] {
+  logger : TraceLogger?
+  chains : Array[Array[(D, T, R)]]
+  minimum : T
+  mut lower : Antichain[T]
+  mut retained_frontier : Antichain[T]
 }
 
 ///|

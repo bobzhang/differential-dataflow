@@ -1,8 +1,8 @@
 ///|
 /// Timestamp notifications retain output capabilities until all input frontiers pass.
 /// Handles returned by drain_ready belong to the caller and must be released.
-pub struct Notificator[T, S] {
-  priv pending : Array[(Capability[T, S], Int64)]
+struct Notificator[T, S] {
+  pending : Array[(Capability[T, S], Int64)]
 }
 
 ///|

@@ -15,8 +15,8 @@ let word_mask : @bigint.BigInt = (@bigint.BigInt::from_int(1) << 64) -
 /// Fixed-width signed 128-bit integer. Difference arithmetic wraps modulo
 /// 2^128; timestamp summary arithmetic detects overflow. Storage uses core BigInt.
 #derive(Eq, Compare, Debug, Hash)
-pub struct Int128 {
-  priv value : @bigint.BigInt
+struct Int128 {
+  value : @bigint.BigInt
 }
 
 ///|
@@ -150,8 +150,8 @@ pub fn SummaryDomain::int128() -> SummaryDomain[Int128, Int128] {
 /// Fixed-width unsigned 128-bit integer. Difference arithmetic wraps modulo
 /// 2^128; timestamp summary arithmetic detects overflow. Storage uses core BigInt.
 #derive(Eq, Compare, Debug, Hash)
-pub struct UInt128 {
-  priv value : @bigint.BigInt
+struct UInt128 {
+  value : @bigint.BigInt
 }
 
 ///|

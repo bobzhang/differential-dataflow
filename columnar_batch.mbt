@@ -1,9 +1,9 @@
 ///|
 /// Immutable key/value/time/difference columns. Repeated keys and values are
 /// represented once, with offsets delimiting their sorted child ranges.
-pub struct ColumnarBatch[K, V, T, R] {
-  priv columns : Columns[K, V, T, R]
-  priv description : Description[T]
+struct ColumnarBatch[K, V, T, R] {
+  columns : Columns[K, V, T, R]
+  description : Description[T]
 }
 
 ///|

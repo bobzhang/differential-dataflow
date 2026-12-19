@@ -1,11 +1,11 @@
 ///|
 /// Ordered batches with independent logical and physical compaction frontiers.
-pub struct Trace[D, T, R] {
-  priv logger : TraceLogger?
-  priv mut batches : Array[Batch[D, T, R]]
-  priv mut upper : Antichain[T]
-  priv mut logical : Antichain[T]
-  priv mut physical : Antichain[T]
+struct Trace[D, T, R] {
+  logger : TraceLogger?
+  mut batches : Array[Batch[D, T, R]]
+  mut upper : Antichain[T]
+  mut logical : Antichain[T]
+  mut physical : Antichain[T]
 }
 
 ///|

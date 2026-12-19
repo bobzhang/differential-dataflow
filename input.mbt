@@ -1,14 +1,14 @@
 ///|
 /// Buffered timestamped input. The delivery callback receives data before its new frontier.
 /// Close explicitly to release the final capability; callbacks must not re-enter the session.
-pub struct InputSession[D, T, R] {
-  priv mut time : T
-  priv mut frontier : Antichain[T]
-  priv mut buffer : Array[(D, T, R)]
-  priv limit : Int32
-  priv deliver : (Array[(D, T, R)], Antichain[T]) -> Unit
-  priv mut closed : Bool
-  priv mut busy : Bool
+struct InputSession[D, T, R] {
+  mut time : T
+  mut frontier : Antichain[T]
+  mut buffer : Array[(D, T, R)]
+  limit : Int32
+  deliver : (Array[(D, T, R)], Antichain[T]) -> Unit
+  mut closed : Bool
+  mut busy : Bool
 }
 
 ///|

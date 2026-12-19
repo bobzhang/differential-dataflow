@@ -25,17 +25,17 @@ priv struct Scheduler {
 ///|
 /// Cooperative worker. Each scope is frozen on first execution or input flush;
 /// fresh scopes can be built between worker steps.
-pub struct Worker {
-  priv logs : LogRegistry[DifferentialEvent]
-  priv network : ProgressNetwork
-  priv gate : Ref[Bool]
-  priv scheduler : Scheduler
-  priv tasks : Map[Int32, () -> Unit]
-  priv retirement : Array[(Int32, () -> Bool, () -> Unit)]
-  priv progress : Array[() -> Unit]
-  priv cleanup : Array[() -> Unit]
-  priv dataflows : Map[Int32, DataflowState]
-  priv mut next_dataflow : Int32
+struct Worker {
+  logs : LogRegistry[DifferentialEvent]
+  network : ProgressNetwork
+  gate : Ref[Bool]
+  scheduler : Scheduler
+  tasks : Map[Int32, () -> Unit]
+  retirement : Array[(Int32, () -> Bool, () -> Unit)]
+  progress : Array[() -> Unit]
+  cleanup : Array[() -> Unit]
+  dataflows : Map[Int32, DataflowState]
+  mut next_dataflow : Int32
 }
 
 ///|

@@ -1,13 +1,13 @@
 ///|
 /// A typed, buffered logger. Publish owns its batch. Call flush at host polling
 /// boundaries; reaching capacity also flushes. The supplied clock is monotone.
-pub struct Logger[E] {
-  priv clock : () -> Duration
-  priv publish : (Duration, Array[(Duration, E)]) -> Unit
-  priv capacity : Int32
-  priv mut pending : Array[(Duration, E)]
-  priv mut last_time : Duration
-  priv mut publishing : Bool
+struct Logger[E] {
+  clock : () -> Duration
+  publish : (Duration, Array[(Duration, E)]) -> Unit
+  capacity : Int32
+  mut pending : Array[(Duration, E)]
+  mut last_time : Duration
+  mut publishing : Bool
 }
 
 ///|
@@ -65,8 +65,8 @@ pub fn[E] Logger::pending(self : Logger[E]) -> Int32 {
 ///|
 /// Typed logging registry. Replacement/removal affects future lookups; retained
 /// logger handles continue publishing to their original sink.
-pub struct LogRegistry[E] {
-  priv loggers : Map[String, Logger[E]]
+struct LogRegistry[E] {
+  loggers : Map[String, Logger[E]]
 }
 
 ///|
@@ -173,9 +173,9 @@ pub(all) enum DifferentialEvent {
 
 ///|
 /// Bind trace diagnostics to a worker-local operator identity.
-pub struct TraceLogger {
-  priv logger : Logger[DifferentialEvent]
-  priv operator : Int32
+struct TraceLogger {
+  logger : Logger[DifferentialEvent]
+  operator : Int32
 }
 
 ///|

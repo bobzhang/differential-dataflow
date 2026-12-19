@@ -1,11 +1,11 @@
 ///|
 /// A lazy immutable batch view. Timestamp adaptation retains the backing batch;
 /// it does not copy or rebuild the stored update array.
-pub struct BatchView[D, T, R] {
-  priv size : Int32
-  priv read : (Int32) -> (D, T, R)
-  priv description : Description[T]
-  priv visible : (Int32) -> Bool
+struct BatchView[D, T, R] {
+  size : Int32
+  read : (Int32) -> (D, T, R)
+  description : Description[T]
+  visible : (Int32) -> Bool
 }
 
 ///|

@@ -2,11 +2,11 @@
 /// A feedback edge shifts timestamps by a path summary. Connect exactly once before execution.
 /// Individual summaries may move time backward; cycles must still admit convergent
 /// reachability summaries. Summary functions must satisfy the domain laws.
-pub struct Feedback[D, T, R, S] {
-  priv scope : Scope[T, S]
-  priv output : Channel[D, T, R]
-  priv summary : S
-  priv mut connected : Bool
+struct Feedback[D, T, R, S] {
+  scope : Scope[T, S]
+  output : Channel[D, T, R]
+  summary : S
+  mut connected : Bool
 }
 
 ///|

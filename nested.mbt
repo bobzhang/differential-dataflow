@@ -1,10 +1,10 @@
 ///|
 /// A nested timestamp domain. Enter adds an inner coordinate; leave projects it
 /// away while retaining parent progress until all inner work at that time finishes.
-pub struct NestedScope[A, B, S, U] {
-  priv outer : Scope[A, S]
-  priv inner : Scope[Product[A, B], Product[S, U]]
-  priv minimum : B
+struct NestedScope[A, B, S, U] {
+  outer : Scope[A, S]
+  inner : Scope[Product[A, B], Product[S, U]]
+  minimum : B
 }
 
 ///|

@@ -1,9 +1,9 @@
 ///|
 /// Explicit codecs make distributed data and timestamp serialization independent
 /// of the execution backend. Decode must reject malformed values.
-pub struct WireCodec[T] {
-  priv encode : (T) -> Json
-  priv decode : (Json) -> T?
+struct WireCodec[T] {
+  encode : (T) -> Json
+  decode : (Json) -> T?
 }
 
 ///|

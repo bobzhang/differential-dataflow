@@ -2,10 +2,10 @@
 /// Schema for a Rust columnar value container. Slices are the component columns
 /// in upstream AsBytes order; all integers use little-endian encoding. Custom
 /// structs/enums can supply their own schema without changing trie framing.
-pub struct ColumnCodec[A] {
-  priv slices : Int32
-  priv encode : (Array[A]) -> Array[Bytes]
-  priv decode : (Array[BytesView], Int32) -> Array[A]?
+struct ColumnCodec[A] {
+  slices : Int32
+  encode : (Array[A]) -> Array[Bytes]
+  decode : (Array[BytesView], Int32) -> Array[A]?
 }
 
 ///|
@@ -404,11 +404,11 @@ fn[A] column_stash_decode(
 ///|
 /// Pinned Rust Updates<U> framing: four little-endian u64 column lengths followed
 /// by four indexed Stash encodings. Schemas must match the Rust value types.
-pub struct ColumnarCodec[K, V, T, R] {
-  priv key : ColumnCodec[K]
-  priv val : ColumnCodec[V]
-  priv time : ColumnCodec[T]
-  priv diff : ColumnCodec[R]
+struct ColumnarCodec[K, V, T, R] {
+  key : ColumnCodec[K]
+  val : ColumnCodec[V]
+  time : ColumnCodec[T]
+  diff : ColumnCodec[R]
 }
 
 ///|

@@ -2,16 +2,16 @@
 /// Incrementally merge consecutive immutable batches. One work unit consumes an
 /// input update; a call may exceed its fuel to complete one data record's group.
 /// This accounting is conservative compared with upstream's output-based fuel.
-pub struct BatchMerger[D, T, R] {
-  priv mut left : Batch[D, T, R]?
-  priv mut right : Batch[D, T, R]?
-  priv mut a : Int32
-  priv mut b : Int32
-  priv mut output : Array[(D, T, R)]
-  priv pack : (Array[(D, T, R)]) -> UpdateStorage[D, T, R]
-  priv description : Description[T]
-  priv mut complete : Bool
-  priv mut finished : Bool
+struct BatchMerger[D, T, R] {
+  mut left : Batch[D, T, R]?
+  mut right : Batch[D, T, R]?
+  mut a : Int32
+  mut b : Int32
+  mut output : Array[(D, T, R)]
+  pack : (Array[(D, T, R)]) -> UpdateStorage[D, T, R]
+  description : Description[T]
+  mut complete : Bool
+  mut finished : Bool
 }
 
 ///|

@@ -1,8 +1,8 @@
 ///|
 /// Immutable sorted updates with a sealed timestamp interval.
-pub struct Batch[D, T, R] {
-  priv updates : UpdateStorage[D, T, R]
-  priv description : Description[T]
+struct Batch[D, T, R] {
+  updates : UpdateStorage[D, T, R]
+  description : Description[T]
 }
 
 ///|

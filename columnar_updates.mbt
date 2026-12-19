@@ -1,9 +1,9 @@
 ///|
 /// Immutable lists sharing one value column, delimited by cumulative end offsets.
 /// Constructors copy their arrays; views can be retained across builder updates.
-pub struct ColumnLists[A] {
-  priv values : Array[A]
-  priv ends : Array[Int32]
+struct ColumnLists[A] {
+  values : Array[A]
+  ends : Array[Int32]
 }
 
 ///|
@@ -91,12 +91,12 @@ pub fn[A] ColumnLists::retain_items(
 ///|
 /// Four-level key/value/time/difference trie. Leaves may be unconsolidated,
 /// including repeated keys, times, and several differences at one time.
-pub struct UpdatesTyped[K, V, T, R] {
-  priv keys : ColumnLists[K]
-  priv vals : ColumnLists[V]
-  priv times : ColumnLists[T]
-  priv diffs : ColumnLists[R]
-  priv canonical : Bool
+struct UpdatesTyped[K, V, T, R] {
+  keys : ColumnLists[K]
+  vals : ColumnLists[V]
+  times : ColumnLists[T]
+  diffs : ColumnLists[R]
+  canonical : Bool
 }
 
 ///|
@@ -232,15 +232,15 @@ pub fn[K, V, T, R] UpdatesTyped::times_bounds(
 ///|
 /// Ordered builder. Melded chunks must be consolidated and strictly increasing
 /// in (key, value, time); key/value groups can continue across chunk boundaries.
-pub struct UpdatesBuilder[K, V, T, R] {
-  priv keys : Array[K]
-  priv vals : Array[V]
-  priv times : Array[T]
-  priv diffs : Array[R]
-  priv val_ends : Array[Int32]
-  priv time_ends : Array[Int32]
-  priv mut last : (K, V, T)?
-  priv mut finished : Bool
+struct UpdatesBuilder[K, V, T, R] {
+  keys : Array[K]
+  vals : Array[V]
+  times : Array[T]
+  diffs : Array[R]
+  val_ends : Array[Int32]
+  time_ends : Array[Int32]
+  mut last : (K, V, T)?
+  mut finished : Bool
 }
 
 ///|

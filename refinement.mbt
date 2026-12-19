@@ -2,10 +2,10 @@
 /// Explicit counterpart of Timely's Refines association. Functions must preserve
 /// the timestamp orders, project(lift(t)) == t, and agree with path-summary
 /// composition. User-defined refinements have the same law obligations as lattices.
-pub struct Refinement[A, B, S, U] {
-  priv lift : (A) -> B
-  priv project : (B) -> A
-  priv summarize : (U) -> S
+struct Refinement[A, B, S, U] {
+  lift : (A) -> B
+  project : (B) -> A
+  summarize : (U) -> S
 }
 
 ///|
@@ -62,10 +62,10 @@ pub fn[A, B, S, U] Refinement::summary_to_outer(
 }
 
 ///|
-pub struct RefinedScope[A, B, S, U] {
-  priv outer : Scope[A, S]
-  priv inner : Scope[B, U]
-  priv refinement : Refinement[A, B, S, U]
+struct RefinedScope[A, B, S, U] {
+  outer : Scope[A, S]
+  inner : Scope[B, U]
+  refinement : Refinement[A, B, S, U]
 }
 
 ///|

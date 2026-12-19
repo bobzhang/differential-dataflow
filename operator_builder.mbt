@@ -14,32 +14,32 @@ priv struct OperatorPorts[T, S] {
 /// Construct a custom operator with heterogeneous inputs and outputs. New pairs
 /// have identity connectivity; set_connection replaces it before build. Build
 /// and connect the entire graph before executing the worker.
-pub struct OperatorBuilder[T, S] {
-  priv scope : Scope[T, S]
-  priv ports : OperatorPorts[T, S]
-  priv initial : Array[Capability[T, S]]
-  priv bind : Array[(Int32) -> Unit]
-  priv activation_slot : Ref[Int32?]
+struct OperatorBuilder[T, S] {
+  scope : Scope[T, S]
+  ports : OperatorPorts[T, S]
+  initial : Array[Capability[T, S]]
+  bind : Array[(Int32) -> Unit]
+  activation_slot : Ref[Int32?]
 }
 
 ///|
 /// Input data and frontier owned by a custom operator. Call for_each only within
 /// that operator's build callback. The input capability is borrowed per batch.
-pub struct OperatorInput[D, T, R, S] {
-  priv mailbox : Mailbox[D, T, R]
-  priv ports : OperatorPorts[T, S]
-  priv port : Int32
-  priv frontier : Ref[Antichain[T]]
+struct OperatorInput[D, T, R, S] {
+  mailbox : Mailbox[D, T, R]
+  ports : OperatorPorts[T, S]
+  port : Int32
+  frontier : Ref[Antichain[T]]
 }
 
 ///|
 /// A borrowed input timestamp. Convert it to an owned output capability through
 /// delayed; the declared path summaries determine which times are permitted.
-pub struct InputCapability[T, S] {
-  priv ports : OperatorPorts[T, S]
-  priv port : Int32
-  priv time : T
-  priv mut live : Bool
+struct InputCapability[T, S] {
+  ports : OperatorPorts[T, S]
+  port : Int32
+  time : T
+  mut live : Bool
 }
 
 ///|

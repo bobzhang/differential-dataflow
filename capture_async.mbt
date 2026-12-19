@@ -1,9 +1,9 @@
 ///|
 /// Nonblocking capture writer. poll returns a retry delay, or None when the
 /// message is accepted. done reports that all accepted writes are committed.
-pub struct CaptureWriter[D, T, R] {
-  priv poll : (CaptureMessage[D, T, R]) -> Duration?
-  priv done : () -> Bool
+struct CaptureWriter[D, T, R] {
+  poll : (CaptureMessage[D, T, R]) -> Duration?
+  done : () -> Bool
 }
 
 ///|
@@ -17,10 +17,10 @@ pub fn[D, T, R] CaptureWriter::CaptureWriter(
 ///|
 /// Wake or cancel an externally driven capture/replay operator. Cancellation
 /// discards uncommitted work; is_complete means normal protocol completion.
-pub struct CaptureHandle {
-  priv activator : Activator
-  priv complete : Ref[Bool]
-  priv cancelled : Ref[Bool]
+struct CaptureHandle {
+  activator : Activator
+  complete : Ref[Bool]
+  cancelled : Ref[Bool]
 }
 
 ///|

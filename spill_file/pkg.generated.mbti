@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/differential/spill_file"
 
 import {
@@ -10,11 +10,7 @@ import {
 // Errors
 
 // Types and methods
-type FileHandle
-
-pub struct SpillFile {
-  // private fields
-}
+type SpillFile
 pub fn SpillFile::SpillFile() -> Self
 pub fn SpillFile::close(Self) -> Unit
 pub fn SpillFile::store(Self) -> @differential.BytesStore

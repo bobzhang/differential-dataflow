@@ -2,9 +2,9 @@
 /// Nonblocking host adapter. start submits one immutable round payload; poll
 /// returns None while pending or one peer-ordered response. Only one round is
 /// outstanding. Both callbacks run on the owning worker thread.
-pub struct AsyncExchange {
-  priv start : (String) -> Unit raise
-  priv poll : () -> Array[String]? raise
+struct AsyncExchange {
+  start : (String) -> Unit raise
+  poll : () -> Array[String]? raise
 }
 
 ///|

@@ -1,9 +1,9 @@
 ///|
 /// Cooperative workers sharing memory. Exchange is data parallel; execution is
 /// single-threaded. Network transport and cross-process progress are separate work.
-pub struct WorkerGroup {
-  priv workers : Array[Worker]
-  priv mut next : Int32
+struct WorkerGroup {
+  workers : Array[Worker]
+  mut next : Int32
 }
 
 ///|
@@ -175,9 +175,9 @@ fn[T : Lattice, S : Compare] GroupProgress::pump(
 
 ///|
 /// Identical operator graphs with globally counted pointstamps across peer workers.
-pub struct ScopeGroup[T, S] {
-  priv scopes : Array[Scope[T, S]]
-  priv coordinator : GroupProgress[T, S]
+struct ScopeGroup[T, S] {
+  scopes : Array[Scope[T, S]]
+  coordinator : GroupProgress[T, S]
 }
 
 ///|

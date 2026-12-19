@@ -1,8 +1,8 @@
 ///|
 /// Output port whose records require a live capability for this exact port.
-pub struct Output[D, T, R, S] {
-  priv channel : Channel[D, T, R]
-  priv owner : CapabilityOwner[T, S]
+struct Output[D, T, R, S] {
+  channel : Channel[D, T, R]
+  owner : CapabilityOwner[T, S]
 }
 
 ///|

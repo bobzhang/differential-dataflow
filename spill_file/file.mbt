@@ -1,5 +1,5 @@
 ///|
-type FileHandle
+priv type FileHandle
 
 ///|
 fn FileHandle::check(self : FileHandle) -> Unit {
@@ -11,8 +11,8 @@ fn FileHandle::check(self : FileHandle) -> Unit {
 /// Anonymous temporary-file store. Handles keep the file alive until released.
 /// close is optional and invalidates outstanding byte handles. This is temporary
 /// trace storage, not a durable checkpoint or cross-process sharing protocol.
-pub struct SpillFile {
-  priv handle : FileHandle
+struct SpillFile {
+  handle : FileHandle
 }
 
 ///|
