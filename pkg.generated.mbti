@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/differential"
 
 import {
@@ -39,17 +39,13 @@ pub suberror ClusterError {
 pub fn ClusterError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
-pub struct Activator {
-  // private fields
-}
+type Activator
 pub fn Activator::activate(Self) -> Unit
 pub fn Activator::activate_after(Self, Duration) -> Unit
 pub fn Activator::clone(Self) -> Self
 pub fn Activator::try_activate(Self) -> Bool
 
-pub struct Antichain[T] {
-  // private fields
-}
+type Antichain[T]
 pub fn[T : Lattice] Antichain::Antichain(Array[T]) -> Self[T]
 pub fn[T] Antichain::clear(Self[T]) -> Unit
 pub fn[T : Lattice] Antichain::insert(Self[T], T) -> Bool
@@ -60,9 +56,7 @@ pub fn[T : Lattice] Antichain::less_than(Self[T], T) -> Bool
 pub fn[T : Lattice] Antichain::precedes(Self[T], Self[T]) -> Bool
 pub fn[T] Antichain::to_array(Self[T]) -> Array[T]
 
-pub struct Arranged[K, V, T, R] {
-  // private fields
-}
+type Arranged[K, V, T, R]
 pub fn[K, V, T, R] Arranged::as_collection(Self[K, V, T, R]) -> Collection[(K, V), T, R]
 pub fn[K : Compare, V : Compare, A : Lattice, B : Lattice, R : Semigroup, S, U] Arranged::enter(Self[K, V, A, R], NestedScope[A, B, S, U]) -> ArrangementView[K, V, Product[A, B], R]
 pub fn[K : Compare, V : Compare, A : Lattice, B : Lattice, R : Semigroup, S, U] Arranged::enter_at(Self[K, V, A, R], NestedScope[A, B, S, U], ((K, V), A) -> B, (Product[A, B]) -> A) -> ArrangementView[K, V, Product[A, B], R]
@@ -76,9 +70,7 @@ pub fn[K : Compare, V : Compare, T : Lattice, R : Semigroup] Arranged::release(S
 pub fn[K, V, T : Lattice, R] Arranged::trace(Self[K, V, T, R]) -> TraceAgent[(K, V), T, R]
 pub fn[K : Compare, V : Compare, T : Lattice, R : Semigroup] Arranged::view(Self[K, V, T, R]) -> ArrangementView[K, V, T, R]
 
-pub struct ArrangementView[K, V, T, R] {
-  // private fields
-}
+type ArrangementView[K, V, T, R]
 pub fn[K, V, T, R] ArrangementView::as_collection(Self[K, V, T, R]) -> Collection[(K, V), T, R]
 pub fn[K, V, A : Lattice, B : Lattice, R, S, U] ArrangementView::enter(Self[K, V, A, R], NestedScope[A, B, S, U]) -> Self[K, V, Product[A, B], R]
 pub fn[K, V, A : Lattice, B : Lattice, R, S, U] ArrangementView::enter_at(Self[K, V, A, R], NestedScope[A, B, S, U], ((K, V), A) -> B, (Product[A, B]) -> A) -> Self[K, V, Product[A, B], R]
@@ -91,14 +83,10 @@ pub fn[K : Compare + Hash, V : Compare, W : Compare, T : Lattice, R : Semigroup,
 pub fn[K, V, T, R] ArrangementView::release(Self[K, V, T, R]) -> Unit
 pub fn[K, V, T, R] ArrangementView::trace(Self[K, V, T, R]) -> TraceReader[(K, V), T, R]
 
-pub struct AsyncExchange {
-  // private fields
-}
+type AsyncExchange
 pub fn AsyncExchange::AsyncExchange(start~ : (String) -> Unit raise, poll~ : () -> Array[String]? raise) -> Self
 
-pub struct Batch[D, T, R] {
-  // private fields
-}
+type Batch[D, T, R]
 pub fn[D : Compare, T : Lattice, R : Semigroup] Batch::Batch(Array[(D, T, R)], lower~ : Antichain[T], upper~ : Antichain[T]) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] Batch::begin_merge(Self[D, T, R], Self[D, T, R], Antichain[T]) -> BatchMerger[D, T, R]
 pub fn[K : Eq, V : Eq, T, R] Batch::columnar(Self[(K, V), T, R]) -> ColumnarBatch[K, V, T, R]
@@ -113,9 +101,7 @@ pub fn[D, T, R] Batch::spill(Self[D, T, R], SpillPolicy[D, T, R]) -> Self[D, T, 
 pub fn[D, T, R] Batch::to_array(Self[D, T, R]) -> Array[(D, T, R)]
 pub fn[D, T, R] Batch::view(Self[D, T, R]) -> BatchView[D, T, R]
 
-pub struct BatchBuilder[D, T, R] {
-  // private fields
-}
+type BatchBuilder[D, T, R]
 pub fn[D, T, R] BatchBuilder::BatchBuilder(capacity? : Int32) -> Self[D, T, R]
 pub fn[D, T, R] BatchBuilder::done(Self[D, T, R], Description[T]) -> Batch[D, T, R]
 pub fn[D : Compare, T : Compare, R : Semigroup] BatchBuilder::push(Self[D, T, R], Array[(D, T, R)]) -> Unit
@@ -130,17 +116,13 @@ pub fn BatchEvent::equal(Self, Self) -> Bool
 pub fn BatchEvent::not_equal(Self, Self) -> Bool
 pub fn BatchEvent::to_repr(Self) -> @debug.Repr
 
-pub struct BatchMerger[D, T, R] {
-  // private fields
-}
+type BatchMerger[D, T, R]
 pub fn[D, T : Lattice, R] BatchMerger::BatchMerger(Batch[D, T, R], Batch[D, T, R], Antichain[T]) -> Self[D, T, R]
 pub fn[D, T, R] BatchMerger::done(Self[D, T, R]) -> Batch[D, T, R]
 pub fn[D, T, R] BatchMerger::is_complete(Self[D, T, R]) -> Bool
 pub fn[D : Compare, T : Lattice, R : Semigroup] BatchMerger::work(Self[D, T, R], Int32) -> Int32
 
-pub struct BatchView[D, T, R] {
-  // private fields
-}
+type BatchView[D, T, R]
 pub fn[D, T, R] BatchView::BatchView(Int32, Description[T], read~ : (Int32) -> (D, T, R)) -> Self[D, T, R]
 pub fn[K : Compare, V : Compare, T, R] BatchView::cursor(Self[(K, V), T, R]) -> Cursor[K, V, T, R]
 pub fn[D, T, R] BatchView::description(Self[D, T, R]) -> Description[T]
@@ -154,9 +136,7 @@ pub fn[D, T, U : Lattice, R] BatchView::map_times(Self[D, T, R], (T) -> U) -> Se
 pub fn[D, T, U : Lattice, R] BatchView::map_times_at(Self[D, T, R], (T) -> U, (D, T) -> U) -> Self[D, U, R]
 pub fn[D, T, R] BatchView::to_array(Self[D, T, R]) -> Array[(D, T, R)]
 
-pub struct Batcher[D, T, R] {
-  // private fields
-}
+type Batcher[D, T, R]
 pub fn[D, T : Lattice, R] Batcher::Batcher(T, logger? : TraceLogger) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] Batcher::dispose(Self[D, T, R]) -> Unit
 pub fn[D, T : Lattice, R] Batcher::frontier(Self[D, T, R]) -> Antichain[T]
@@ -175,21 +155,15 @@ pub fn BatcherEvent::equal(Self, Self) -> Bool
 pub fn BatcherEvent::not_equal(Self, Self) -> Bool
 pub fn BatcherEvent::to_repr(Self) -> @debug.Repr
 
-pub struct BytesSource {
-  // private fields
-}
+type BytesSource
 pub fn BytesSource::BytesSource(() -> Bytes) -> Self
 pub fn BytesSource::load(Self) -> Bytes
 
-pub struct BytesStore {
-  // private fields
-}
+type BytesStore
 pub fn BytesStore::BytesStore((Bytes) -> BytesSource) -> Self
 pub fn BytesStore::store(Self, Bytes) -> BytesSource
 
-pub struct Capability[T, S] {
-  // private fields
-}
+type Capability[T, S]
 pub fn[T : Lattice, S] Capability::clone(Self[T, S]) -> Self[T, S]
 pub fn[T : Lattice, S] Capability::delayed(Self[T, S], T) -> Self[T, S]
 pub fn[T : Lattice, S] Capability::downgrade(Self[T, S], T) -> Unit
@@ -200,9 +174,7 @@ pub fn[T : Lattice, S] Capability::try_delayed(Self[T, S], T) -> Self[T, S]?
 pub fn[T : Lattice, S] Capability::try_downgrade(Self[T, S], T) -> Bool
 pub fn[T, S] Capability::valid_for(Self[T, S], ProgressTracker[T, S], Int32) -> Bool
 
-pub struct CapabilitySet[T, S] {
-  // private fields
-}
+type CapabilitySet[T, S]
 pub fn[T : Lattice, S] CapabilitySet::CapabilitySet(Capability[T, S]) -> Self[T, S]
 pub fn[T : Lattice, S] CapabilitySet::insert(Self[T, S], Capability[T, S]) -> Unit
 pub fn[T : Lattice, S] CapabilitySet::release(Self[T, S]) -> Unit
@@ -210,9 +182,7 @@ pub fn[T : Lattice, S] CapabilitySet::times(Self[T, S]) -> Array[T]
 pub fn[T : Lattice, S] CapabilitySet::try_delayed(Self[T, S], T) -> Capability[T, S]?
 pub fn[T : Lattice, S] CapabilitySet::try_downgrade(Self[T, S], Array[T]) -> Bool
 
-pub struct CaptureHandle {
-  // private fields
-}
+type CaptureHandle
 pub fn CaptureHandle::activate(Self) -> Unit
 pub fn CaptureHandle::cancel(Self) -> Unit
 pub fn CaptureHandle::is_cancelled(Self) -> Bool
@@ -224,22 +194,16 @@ pub(all) enum CaptureMessage[D, T, R] {
 }
 pub fn[D, T : Lattice, R] CaptureMessage::codec(WireCodec[D], WireCodec[T], WireCodec[R]) -> WireCodec[Self[D, T, R]]
 
-pub struct CaptureProgress[T] {
-  // private fields
-}
+type CaptureProgress[T]
 pub fn[T : Lattice] CaptureProgress::CaptureProgress(Antichain[T], Antichain[T], Array[(T, Int64)]) -> Self[T]
 pub fn[T] CaptureProgress::counts(Self[T]) -> Array[(T, Int64)]
 pub fn[T : Lattice] CaptureProgress::lower(Self[T]) -> Antichain[T]
 pub fn[T : Lattice] CaptureProgress::upper(Self[T]) -> Antichain[T]
 
-pub struct CaptureWriter[D, T, R] {
-  // private fields
-}
+type CaptureWriter[D, T, R]
 pub fn[D, T, R] CaptureWriter::CaptureWriter(poll~ : (CaptureMessage[D, T, R]) -> Duration?, done~ : () -> Bool) -> Self[D, T, R]
 
-pub struct ChangeBatch[T] {
-  // private fields
-}
+type ChangeBatch[T]
 pub fn[T] ChangeBatch::ChangeBatch() -> Self[T]
 pub fn[T] ChangeBatch::clear(Self[T]) -> Unit
 pub fn[T : Compare] ChangeBatch::drain(Self[T]) -> Array[(T, Int64)]
@@ -259,9 +223,7 @@ pub fn ClusterPoll::equal(Self, Self) -> Bool
 pub fn ClusterPoll::not_equal(Self, Self) -> Bool
 pub fn ClusterPoll::to_repr(Self) -> @debug.Repr
 
-pub struct ClusterWorker {
-  // private fields
-}
+type ClusterWorker
 pub fn ClusterWorker::ClusterWorker(Int32, Int32, exchange? : (String) -> Array[String] raise, async_exchange? : AsyncExchange) -> Self
 pub fn ClusterWorker::dispose(Self) -> Unit
 pub fn ClusterWorker::drop_dataflow(Self, Int32) -> Unit
@@ -273,9 +235,7 @@ pub fn ClusterWorker::poll(Self) -> ClusterPoll raise
 pub fn ClusterWorker::run(Self, max_rounds? : Int32) -> RunResult raise
 pub fn[T : Lattice, S : Compare] ClusterWorker::scope(Self, T, SummaryDomain[T, S], time_codec~ : WireCodec[T], summary_codec~ : WireCodec[S]) -> DistributedScope[T, S]
 
-pub struct Collection[D, T, R] {
-  // private fields
-}
+type Collection[D, T, R]
 pub fn[K : Compare + Hash, V : Compare, T : Lattice] Collection::antijoin(Self[(K, V), T, Int64], Self[K, T, Int64]) -> Self[(K, V), T, Int64]
 pub fn[K : Compare, V : Compare, T : Lattice, R : Semigroup] Collection::arrange_by_key(Self[(K, V), T, R], fueled? : Bool, columnar? : Bool, spill? : SpillPolicy[(K, V), T, R]) -> Arranged[K, V, T, R]
 pub fn[K : Compare, T : Lattice, R : Semigroup] Collection::arrange_by_self(Self[K, T, R], fueled? : Bool, columnar? : Bool, spill? : SpillPolicy[(K, Unit), T, R]) -> Arranged[K, Unit, T, R]
@@ -317,9 +277,7 @@ pub(all) enum CollectionEvent[D, T, R] {
   Frontier(Antichain[T])
 }
 
-pub struct ColumnCodec[A] {
-  // private fields
-}
+type ColumnCodec[A]
 pub fn[A] ColumnCodec::ColumnCodec(slices~ : Int32, encode~ : (Array[A]) -> Array[Bytes], decode~ : (Array[BytesView], Int32) -> Array[A]?) -> Self[A]
 pub fn ColumnCodec::bool() -> Self[Bool]
 pub fn ColumnCodec::byte() -> Self[Byte]
@@ -340,9 +298,7 @@ pub fn ColumnCodec::uint64() -> Self[UInt64]
 pub fn ColumnCodec::unit() -> Self[Unit]
 pub fn[A] ColumnCodec::vector(Self[A]) -> Self[Array[A]]
 
-pub struct ColumnLists[A] {
-  // private fields
-}
+type ColumnLists[A]
 pub fn[A] ColumnLists::ColumnLists(Array[A], Array[Int32]) -> Self[A]
 pub fn[A] ColumnLists::bounds(Self[A], Int32) -> (Int32, Int32)
 pub fn[A] ColumnLists::get(Self[A], Int32) -> A
@@ -352,25 +308,19 @@ pub fn[A] ColumnLists::retain_items(Self[A], Array[Bool]) -> (Self[A], Array[Boo
 pub fn[A] ColumnLists::value_count(Self[A]) -> Int32
 pub fn[A] ColumnLists::values(Self[A]) -> Array[A]
 
-pub struct ColumnarBatch[K, V, T, R] {
-  // private fields
-}
+type ColumnarBatch[K, V, T, R]
 pub fn[K : Compare, V : Compare, T : Lattice, R : Semigroup] ColumnarBatch::ColumnarBatch(Array[((K, V), T, R)], lower~ : Antichain[T], upper~ : Antichain[T]) -> Self[K, V, T, R]
 pub fn[K : Eq, V : Eq, T, R] ColumnarBatch::batch(Self[K, V, T, R]) -> Batch[(K, V), T, R]
 pub fn[K, V, T, R] ColumnarBatch::storage_counts(Self[K, V, T, R]) -> (Int32, Int32, Int32)
 pub fn[K, V, T, R] ColumnarBatch::updates(Self[K, V, T, R]) -> UpdatesTyped[K, V, T, R]
 
-pub struct ColumnarCodec[K, V, T, R] {
-  // private fields
-}
+type ColumnarCodec[K, V, T, R]
 pub fn[K, V, T, R] ColumnarCodec::ColumnarCodec(ColumnCodec[K], ColumnCodec[V], ColumnCodec[T], ColumnCodec[R]) -> Self[K, V, T, R]
 pub fn[K, V, T, R] ColumnarCodec::decode(Self[K, V, T, R], BytesView, max_values? : Int32) -> UpdatesTyped[K, V, T, R]?
 pub fn[K, V, T, R] ColumnarCodec::encode(Self[K, V, T, R], UpdatesTyped[K, V, T, R]) -> Bytes
 pub fn[K : Compare, V : Compare, T : Compare, R : Semigroup] ColumnarCodec::spill_policy(Self[K, V, T, R], Int64, store~ : BytesStore, chunk_size? : Int32) -> SpillPolicy[(K, V), T, R]
 
-pub struct Cursor[K, V, T, R] {
-  // private fields
-}
+type Cursor[K, V, T, R]
 pub fn[K : Compare, V : Compare, T, R] Cursor::Cursor(Array[BatchView[(K, V), T, R]]) -> Self[K, V, T, R]
 pub fn[K, V, T, R] Cursor::key(Self[K, V, T, R]) -> K?
 pub fn[K, V, T, R] Cursor::key_valid(Self[K, V, T, R]) -> Bool
@@ -385,9 +335,7 @@ pub fn[K, V, T, R] Cursor::times(Self[K, V, T, R]) -> Array[(T, R)]
 pub fn[K, V, T, R] Cursor::val(Self[K, V, T, R]) -> V?
 pub fn[K, V, T, R] Cursor::val_valid(Self[K, V, T, R]) -> Bool
 
-pub struct Description[T] {
-  // private fields
-}
+type Description[T]
 pub fn[T : Lattice] Description::Description(Antichain[T], Antichain[T], Antichain[T]) -> Self[T]
 pub fn[T : Lattice] Description::lower(Self[T]) -> Antichain[T]
 pub fn[T : Lattice] Description::since(Self[T]) -> Antichain[T]
@@ -406,16 +354,12 @@ pub fn DifferentialEvent::equal(Self, Self) -> Bool
 pub fn DifferentialEvent::not_equal(Self, Self) -> Bool
 pub fn DifferentialEvent::to_repr(Self) -> @debug.Repr
 
-pub struct DistributedNestedScope[A, B, S, U] {
-  // private fields
-}
+type DistributedNestedScope[A, B, S, U]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] DistributedNestedScope::enter(Self[A, B, S, U], Collection[D, A, R]) -> Collection[D, Product[A, B], R]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] DistributedNestedScope::leave(Self[A, B, S, U], Collection[D, Product[A, B], R]) -> Collection[D, A, R]
 pub fn[A, B, S, U] DistributedNestedScope::scope(Self[A, B, S, U]) -> DistributedScope[Product[A, B], Product[S, U]]
 
-pub struct DistributedScope[T, S] {
-  // private fields
-}
+type DistributedScope[T, S]
 pub fn[T, S] DistributedScope::dataflow_index(Self[T, S]) -> Int32
 pub fn[D, T : Lattice, R, S] DistributedScope::exchange(Self[T, S], Collection[D, T, R], (D) -> UInt64, data_codec~ : WireCodec[D], time_codec~ : WireCodec[T], diff_codec~ : WireCodec[R]) -> Collection[D, T, R]
 pub fn[D, T : Lattice, R, S] DistributedScope::input(Self[T, S]) -> (InputSession[D, T, R], Collection[D, T, R])
@@ -434,9 +378,7 @@ pub fn DropEvent::not_equal(Self, Self) -> Bool
 pub fn DropEvent::to_repr(Self) -> @debug.Repr
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct Duration {
-  // private fields
-}
+type Duration
 pub fn Duration::Duration(UInt64, nanoseconds? : UInt32) -> Self
 pub fn Duration::checked_add(Self, Self) -> Self?
 pub fn Duration::compare(Self, Self) -> Int32
@@ -459,30 +401,22 @@ pub impl Lattice for Duration
 pub impl Timestamp for Duration
 pub impl TotalOrder for Duration
 
-pub struct Feedback[D, T, R, S] {
-  // private fields
-}
+type Feedback[D, T, R, S]
 pub fn[D, T : Lattice, R, S] Feedback::connect(Self[D, T, R, S], Collection[D, T, R]) -> Unit
 
-pub struct FnvHasher {
-  // private fields
-}
+type FnvHasher
 pub fn FnvHasher::FnvHasher() -> Self
 pub fn FnvHasher::finish(Self) -> UInt64
 pub fn FnvHasher::write(Self, BytesView) -> Unit
 pub fn FnvHasher::write_byte(Self, Byte) -> Unit
 pub fn FnvHasher::write_word(Self, UInt64, Int32) -> Unit
 
-pub struct InputCapability[T, S] {
-  // private fields
-}
+type InputCapability[T, S]
 pub fn[D, T : Lattice, R, S] InputCapability::delayed(Self[T, S], Output[D, T, R, S], T) -> Capability[T, S]
 pub fn[T, S] InputCapability::time(Self[T, S]) -> T
 pub fn[D, T : Lattice, R, S] InputCapability::try_delayed(Self[T, S], Output[D, T, R, S], T) -> Capability[T, S]?
 
-pub struct InputSession[D, T, R] {
-  // private fields
-}
+type InputSession[D, T, R]
 pub fn[D, T : Lattice, R] InputSession::InputSession(T, deliver~ : (Array[(D, T, R)], Antichain[T]) -> Unit, buffer_limit? : Int32) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] InputSession::advance_to(Self[D, T, R], T) -> Unit
 pub fn[D, T : Lattice, R] InputSession::close(Self[D, T, R]) -> Unit
@@ -495,9 +429,7 @@ pub fn[D, T : Lattice, R] InputSession::update(Self[D, T, R], D, R) -> Unit
 pub fn[D, T : Lattice, R] InputSession::update_at(Self[D, T, R], D, T, R) -> Unit
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct Int128 {
-  // private fields
-}
+type Int128
 pub fn Int128::Int128(Int64) -> Self
 pub fn Int128::checked_add(Self, Self) -> Self?
 pub fn Int128::compare(Self, Self) -> Int32
@@ -535,9 +467,7 @@ pub impl Timestamp for Int128
 pub impl TotalOrder for Int128
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct Int8 {
-  // private fields
-}
+type Int8
 pub fn Int8::Int8(Int32) -> Self
 pub fn Int8::checked_add(Self, Self) -> Self?
 pub fn Int8::compare(Self, Self) -> Int32
@@ -571,18 +501,14 @@ pub impl Semigroup for Int8
 pub impl Timestamp for Int8
 pub impl TotalOrder for Int8
 
-pub struct LogRegistry[E] {
-  // private fields
-}
+type LogRegistry[E]
 pub fn[E] LogRegistry::LogRegistry() -> Self[E]
 pub fn[E] LogRegistry::flush(Self[E]) -> Unit
 pub fn[E] LogRegistry::get(Self[E], String) -> Logger[E]?
 pub fn[E] LogRegistry::insert(Self[E], String, Logger[E]) -> Logger[E]?
 pub fn[E] LogRegistry::remove(Self[E], String) -> Logger[E]?
 
-pub struct Logger[E] {
-  // private fields
-}
+type Logger[E]
 pub fn[E] Logger::Logger(clock~ : () -> Duration, publish~ : (Duration, Array[(Duration, E)]) -> Unit, capacity? : Int32) -> Self[E]
 pub fn[E] Logger::flush(Self[E]) -> Unit
 pub fn[E] Logger::log(Self[E], E) -> Unit
@@ -611,9 +537,7 @@ pub fn MergeShortfall::equal(Self, Self) -> Bool
 pub fn MergeShortfall::not_equal(Self, Self) -> Bool
 pub fn MergeShortfall::to_repr(Self) -> @debug.Repr
 
-pub struct MutableAntichain[T] {
-  // private fields
-}
+type MutableAntichain[T]
 pub fn[T : Lattice] MutableAntichain::MutableAntichain() -> Self[T]
 pub fn[T] MutableAntichain::clear(Self[T]) -> Unit
 pub fn[T : Lattice] MutableAntichain::count_for(Self[T], T) -> Int64
@@ -621,32 +545,24 @@ pub fn[T : Lattice] MutableAntichain::frontier(Self[T]) -> Antichain[T]
 pub fn[T : Lattice] MutableAntichain::update_all(Self[T], Array[(T, Int64)]) -> Array[(T, Int64)]
 pub fn[T : Lattice] MutableAntichain::updates(Self[T]) -> Array[(T, Int64)]
 
-pub struct NestedScope[A, B, S, U] {
-  // private fields
-}
+type NestedScope[A, B, S, U]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] NestedScope::enter(Self[A, B, S, U], Collection[D, A, R]) -> Collection[D, Product[A, B], R]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] NestedScope::enter_at(Self[A, B, S, U], Collection[D, A, R], (D, A) -> B) -> Collection[D, Product[A, B], R]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] NestedScope::leave(Self[A, B, S, U], Collection[D, Product[A, B], R]) -> Collection[D, A, R]
 pub fn[A, B, S, U] NestedScope::scope(Self[A, B, S, U]) -> Scope[Product[A, B], Product[S, U]]
 
-pub struct NestedScopeGroup[A, B, S, U] {
-  // private fields
-}
+type NestedScopeGroup[A, B, S, U]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] NestedScopeGroup::enter(Self[A, B, S, U], Array[Collection[D, A, R]]) -> Array[Collection[D, Product[A, B], R]]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] NestedScopeGroup::leave(Self[A, B, S, U], Array[Collection[D, Product[A, B], R]]) -> Array[Collection[D, A, R]]
 pub fn[A, B, S, U] NestedScopeGroup::scope(Self[A, B, S, U]) -> ScopeGroup[Product[A, B], Product[S, U]]
 
-pub struct Notificator[T, S] {
-  // private fields
-}
+type Notificator[T, S]
 pub fn[T, S] Notificator::Notificator() -> Self[T, S]
 pub fn[T : Lattice, S] Notificator::drain_ready(Self[T, S], Array[Antichain[T]]) -> Array[(Capability[T, S], Int64)]
 pub fn[T : Lattice, S] Notificator::release(Self[T, S]) -> Unit
 pub fn[T : Lattice, S] Notificator::request(Self[T, S], Capability[T, S]) -> Unit
 
-pub struct OperatorBuilder[T, S] {
-  // private fields
-}
+type OperatorBuilder[T, S]
 pub fn[T, S] OperatorBuilder::activator(Self[T, S]) -> Activator
 pub fn[T : Compare, S] OperatorBuilder::build(Self[T, S], (Array[Capability[T, S]]) -> () -> Unit, on_shutdown? : () -> Unit) -> Unit
 pub fn[T : Compare, S] OperatorBuilder::build_reschedule(Self[T, S], (Array[Capability[T, S]]) -> () -> Bool, on_shutdown? : () -> Unit) -> Unit
@@ -659,24 +575,18 @@ pub(all) enum OperatorEvent[D, T, R, S] {
   Progress(Antichain[T])
 }
 
-pub struct OperatorInput[D, T, R, S] {
-  // private fields
-}
+type OperatorInput[D, T, R, S]
 pub fn[D, T : Lattice, R, S] OperatorInput::for_each(Self[D, T, R, S], (InputCapability[T, S], Array[(D, R)]) -> Unit) -> Unit
 pub fn[D, T : Lattice, R, S] OperatorInput::for_each_batch(Self[D, T, R, S], (InputCapability[T, S], Array[(D, T, R)]) -> Unit) -> Unit
 pub fn[D, T : Lattice, R, S] OperatorInput::frontier(Self[D, T, R, S]) -> Antichain[T]
 
-pub struct Output[D, T, R, S] {
-  // private fields
-}
+type Output[D, T, R, S]
 pub fn[D, T, R, S] Output::accepts(Self[D, T, R, S], Capability[T, S]) -> Bool
 pub fn[D, T : Lattice, R, S] Output::send(Self[D, T, R, S], Capability[T, S], Array[(D, R)]) -> Unit
 pub fn[D, T : Lattice, R, S] Output::send_at(Self[D, T, R, S], Capability[T, S], Array[(D, T, R)]) -> Unit
 
 #derive(Eq, @debug.Debug)
-pub struct PointStamp[T] {
-  // private fields
-}
+type PointStamp[T]
 pub fn[T : Timestamp] PointStamp::PointStamp(Array[T]) -> Self[T]
 pub fn[T : Compare] PointStamp::compare(Self[T], Self[T]) -> Int32
 pub fn[T : Eq] PointStamp::equal(Self[T], Self[T]) -> Bool
@@ -696,9 +606,7 @@ pub impl[T : Timestamp] Timestamp for PointStamp[T]
 pub impl[T : Compare] Compare for PointStamp[T]
 
 #derive(Eq, @debug.Debug)
-pub struct PointStampSummary[S] {
-  // private fields
-}
+type PointStampSummary[S]
 pub fn[S] PointStampSummary::PointStampSummary(Array[S], retain? : Int32) -> Self[S]
 pub fn[S] PointStampSummary::actions(Self[S]) -> Array[S]
 pub fn[S : Compare] PointStampSummary::compare(Self[S], Self[S]) -> Int32
@@ -724,9 +632,7 @@ pub fn Present::plus(Self, Self) -> Self
 pub fn Present::to_repr(Self) -> @debug.Repr
 pub impl Semigroup for Present
 
-pub struct Probe[T] {
-  // private fields
-}
+type Probe[T]
 pub fn[T] Probe::Probe() -> Self[T]
 pub fn[T] Probe::done(Self[T]) -> Bool
 pub fn[T : Lattice] Probe::frontier(Self[T]) -> Antichain[T]
@@ -754,40 +660,30 @@ pub fn[A : @debug.Debug, B : @debug.Debug] Product::to_repr(Self[A, B]) -> @debu
 pub impl[A : Lattice, B : Lattice] Lattice for Product[A, B]
 pub impl[A : Timestamp, B : Timestamp] Timestamp for Product[A, B]
 
-pub struct ProgressGraph[T, S] {
-  // private fields
-}
+type ProgressGraph[T, S]
 pub fn[T, S] ProgressGraph::ProgressGraph(SummaryDomain[T, S]) -> Self[T, S]
 pub fn[T, S] ProgressGraph::add_port(Self[T, S]) -> Int32
 pub fn[T, S : Compare] ProgressGraph::compile(Self[T, S], max_steps? : Int32) -> Reachability[T, S]?
 pub fn[T, S] ProgressGraph::connect(Self[T, S], Int32, Int32, S) -> Unit
 
-pub struct ProgressTracker[T, S] {
-  // private fields
-}
+type ProgressTracker[T, S]
 pub fn[T : Lattice, S] ProgressTracker::ProgressTracker(Reachability[T, S]) -> Self[T, S]
 pub fn[T : Lattice, S] ProgressTracker::capability(Self[T, S], Int32, T) -> Capability[T, S]
 pub fn[T : Lattice, S] ProgressTracker::frontier(Self[T, S], Int32) -> Antichain[T]
 pub fn[T : Lattice, S] ProgressTracker::propagate(Self[T, S]) -> Array[(Int32, T, Int64)]
 pub fn[T : Lattice, S] ProgressTracker::update(Self[T, S], Int32, T, Int64) -> Unit
 
-pub struct Reachability[T, S] {
-  // private fields
-}
+type Reachability[T, S]
 pub fn[T, S] Reachability::port_count(Self[T, S]) -> Int32
 pub fn[T, S] Reachability::summaries(Self[T, S], Int32, Int32) -> Array[S]
 
-pub struct RefinedScope[A, B, S, U] {
-  // private fields
-}
+type RefinedScope[A, B, S, U]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] RefinedScope::enter(Self[A, B, S, U], Collection[D, A, R]) -> Collection[D, B, R]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] RefinedScope::enter_at(Self[A, B, S, U], Collection[D, A, R], (D, A) -> B) -> Collection[D, B, R]
 pub fn[D, A : Lattice, B : Lattice, R, S, U] RefinedScope::leave(Self[A, B, S, U], Collection[D, B, R]) -> Collection[D, A, R]
 pub fn[A, B, S, U] RefinedScope::scope(Self[A, B, S, U]) -> Scope[B, U]
 
-pub struct Refinement[A, B, S, U] {
-  // private fields
-}
+type Refinement[A, B, S, U]
 pub fn[A, B, S, U] Refinement::Refinement(lift~ : (A) -> B, project~ : (B) -> A, summarize~ : (U) -> S) -> Self[A, B, S, U]
 pub fn[T, S] Refinement::identity() -> Self[T, T, S, S]
 pub fn[A, B, S, U] Refinement::product(B) -> Self[A, Product[A, B], S, Product[S, U]]
@@ -795,15 +691,11 @@ pub fn[A, B, S, U] Refinement::summary_to_outer(Self[A, B, S, U], U) -> S
 pub fn[A, B, S, U] Refinement::to_inner(Self[A, B, S, U], A) -> B
 pub fn[A, B, S, U] Refinement::to_outer(Self[A, B, S, U], B) -> A
 
-pub struct ReplayInput[D, T, R] {
-  // private fields
-}
+type ReplayInput[D, T, R]
 pub fn[D, T : Lattice, R] ReplayInput::cancel(Self[D, T, R]) -> Unit
 pub fn[D : Compare, T : Lattice, R : Compare] ReplayInput::push(Self[D, T, R], CaptureMessage[D, T, R]) -> Unit
 
-pub struct Replayer[D, T, R] {
-  // private fields
-}
+type Replayer[D, T, R]
 pub fn[D, T : Lattice, R] Replayer::Replayer(T) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] Replayer::frontier(Self[D, T, R]) -> Antichain[T]
 pub fn[D : Compare, T : Lattice, R : Compare] Replayer::push(Self[D, T, R], CaptureMessage[D, T, R]) -> (Array[(D, T, R)], Antichain[T])?
@@ -817,9 +709,7 @@ pub fn RunResult::equal(Self, Self) -> Bool
 pub fn RunResult::not_equal(Self, Self) -> Bool
 pub fn RunResult::to_repr(Self) -> @debug.Repr
 
-pub struct Scope[T, S] {
-  // private fields
-}
+type Scope[T, S]
 pub fn[K : Compare + Hash, D : Compare, T : Lattice, S : Compare] Scope::aggregate_ranges(Self[T, S], Collection[((UInt64, K), D), T, Int64], (K, D, D) -> D) -> Collection[((UInt64, Int32, K), D), T, Int64]
 pub fn[N : Compare + Hash, T : Lattice, S : Compare] Scope::bfs(Self[T, S], Collection[(N, N), T, Int64], Collection[N, T, Int64]) -> Collection[(N, UInt32), T, Int64]
 pub fn[N : Compare + Hash, T : Lattice, S : Compare] Scope::bfs_arranged(Self[T, S], ArrangementView[N, N, T, Int64], Collection[N, T, Int64]) -> Collection[(N, UInt32), T, Int64]
@@ -854,9 +744,7 @@ pub fn[D, E, T : Lattice, R, U, S] Scope::unary(Self[T, S], Collection[D, T, R],
 pub fn[D, T : Lattice, R, S] Scope::variable(Self[T, S], S) -> (Variable[D, T, R, S], Collection[D, T, R])
 pub fn[D, T : Lattice, R : Abelian, S] Scope::variable_from(Self[T, S], Collection[D, T, R], S) -> (Variable[D, T, R, S], Collection[D, T, R])
 
-pub struct ScopeGroup[T, S] {
-  // private fields
-}
+type ScopeGroup[T, S]
 pub fn[T, S] ScopeGroup::dataflow_index(Self[T, S]) -> Int32
 pub fn[D, T : Lattice, R, S] ScopeGroup::exchange(Self[T, S], Array[Collection[D, T, R]], (D) -> UInt64) -> Array[Collection[D, T, R]]
 pub fn[D, T : Lattice, R, S] ScopeGroup::input(Self[T, S]) -> Array[(InputSession[D, T, R], Collection[D, T, R])]
@@ -866,9 +754,7 @@ pub fn[D : Compare, T : Lattice, R : Compare, S] ScopeGroup::replay_from(Self[T,
 pub fn[T, S] ScopeGroup::scope(Self[T, S], Int32) -> Scope[T, S]
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct SingletonDiff[R] {
-  // private fields
-}
+type SingletonDiff[R]
 pub fn[R] SingletonDiff::SingletonDiff(R) -> Self[R]
 pub fn[R : Compare] SingletonDiff::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] SingletonDiff::equal(Self[R], Self[R]) -> Bool
@@ -890,9 +776,7 @@ pub impl[R : Abelian] Abelian for SingletonDiff[R]
 pub impl[R : Monoid] Monoid for SingletonDiff[R]
 pub impl[R : Semigroup] Semigroup for SingletonDiff[R]
 
-pub struct SpillPolicy[D, T, R] {
-  // private fields
-}
+type SpillPolicy[D, T, R]
 pub fn[D, T, R] SpillPolicy::SpillPolicy(Int64, store~ : BytesStore, codec~ : WireCodec[Array[(D, T, R)]], chunk_size? : Int32) -> Self[D, T, R]
 pub fn[D, T, R] SpillPolicy::binary(Int64, store~ : BytesStore, encode~ : (Array[(D, T, R)]) -> Bytes, decode~ : (BytesView) -> Array[(D, T, R)]?, chunk_size? : Int32) -> Self[D, T, R]
 pub fn[D, T, R] SpillPolicy::stats(Self[D, T, R]) -> SpillStats
@@ -909,9 +793,7 @@ pub fn SpillStats::equal(Self, Self) -> Bool
 pub fn SpillStats::not_equal(Self, Self) -> Bool
 pub fn SpillStats::to_repr(Self) -> @debug.Repr
 
-pub struct Spine[D, T, R] {
-  // private fields
-}
+type Spine[D, T, R]
 pub fn[D, T : Lattice, R] Spine::Spine(T, logger? : TraceLogger) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] Spine::advance_upper(Self[D, T, R], Antichain[T]) -> Antichain[T]
 pub fn[D, T : Lattice, R] Spine::batches_through(Self[D, T, R], Antichain[T]) -> Array[Batch[D, T, R]]?
@@ -932,9 +814,7 @@ pub fn[D, T : Lattice, R] Spine::set_physical_compaction(Self[D, T, R], Antichai
 pub fn[D : Compare, T : Lattice, R : Semigroup] Spine::snapshot(Self[D, T, R], T) -> Array[(D, R)]
 pub fn[D, T : Lattice, R] Spine::upper(Self[D, T, R]) -> Antichain[T]
 
-pub struct SummaryDomain[T, S] {
-  // private fields
-}
+type SummaryDomain[T, S]
 pub fn[T, S] SummaryDomain::SummaryDomain(S, apply~ : (S, T) -> T?, compose~ : (S, S) -> S?, less_equal~ : (S, S) -> Bool) -> Self[T, S]
 pub fn SummaryDomain::byte() -> Self[Byte, Byte]
 pub fn SummaryDomain::duration() -> Self[Duration, Duration]
@@ -955,9 +835,7 @@ pub fn SummaryDomain::uint32() -> Self[UInt32, UInt32]
 pub fn SummaryDomain::uint64() -> Self[UInt64, UInt64]
 pub fn SummaryDomain::unit() -> Self[Unit, Unit]
 
-pub struct Trace[D, T, R] {
-  // private fields
-}
+type Trace[D, T, R]
 pub fn[D, T : Lattice, R] Trace::Trace(T, logger? : TraceLogger) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] Trace::advance_upper(Self[D, T, R], Antichain[T]) -> Antichain[T]
 pub fn[D, T : Lattice, R] Trace::batches_through(Self[D, T, R], Antichain[T]) -> Array[Batch[D, T, R]]?
@@ -974,9 +852,7 @@ pub fn[D : Compare, T : Lattice, R : Semigroup] Trace::set_physical_compaction(S
 pub fn[D : Compare, T : Lattice, R : Semigroup] Trace::snapshot(Self[D, T, R], T) -> Array[(D, R)]
 pub fn[D, T : Lattice, R] Trace::upper(Self[D, T, R]) -> Antichain[T]
 
-pub struct TraceAgent[D, T, R] {
-  // private fields
-}
+type TraceAgent[D, T, R]
 pub fn[D, T : Lattice, R] TraceAgent::advance_upper(Self[D, T, R], Antichain[T]) -> Antichain[T]
 pub fn[D, T : Lattice, R] TraceAgent::batches_through(Self[D, T, R], Antichain[T]) -> Array[Batch[D, T, R]]?
 pub fn[D, T : Lattice, R] TraceAgent::clone(Self[D, T, R]) -> Self[D, T, R]
@@ -996,19 +872,13 @@ pub fn[D : Compare, T : Lattice, R : Semigroup] TraceAgent::set_physical_compact
 pub fn[D : Compare, T : Lattice, R : Semigroup] TraceAgent::snapshot(Self[D, T, R], T) -> Array[(D, R)]
 pub fn[D, T : Lattice, R] TraceAgent::upper(Self[D, T, R]) -> Antichain[T]
 
-pub struct TraceBackend[D, T, R] {
-  // private fields
-}
+type TraceBackend[D, T, R]
 pub fn[D : Compare, T : Lattice, R : Semigroup] TraceBackend::TraceBackend(TraceReader[D, T, R], insert~ : (BatchView[D, T, R]) -> Unit, close~ : () -> Unit, build? : (Array[(D, T, R)], Description[T]) -> BatchView[D, T, R]) -> Self[D, T, R]
 
-pub struct TraceLogger {
-  // private fields
-}
+type TraceLogger
 pub fn TraceLogger::TraceLogger(Logger[DifferentialEvent], operator~ : Int32) -> Self
 
-pub struct TraceReader[D, T, R] {
-  // private fields
-}
+type TraceReader[D, T, R]
 pub fn[D, T, R] TraceReader::TraceReader(clone_reader~ : () -> Self[D, T, R], release_reader~ : () -> Unit, upper~ : () -> Antichain[T], logical_compaction~ : () -> Antichain[T], physical_compaction~ : () -> Antichain[T], set_logical_compaction~ : (Antichain[T]) -> Unit, set_physical_compaction~ : (Antichain[T]) -> Unit, batches_through~ : (Antichain[T]) -> Array[BatchView[D, T, R]]?, subscribe~ : ((BatchView[D, T, R]) -> Unit) -> () -> Unit) -> Self[D, T, R]
 pub fn[D, T : Lattice, R] TraceReader::advance_upper(Self[D, T, R], Antichain[T]) -> Antichain[T]
 pub fn[D, T, R] TraceReader::batches_through(Self[D, T, R], Antichain[T]) -> Array[BatchView[D, T, R]]?
@@ -1040,9 +910,7 @@ pub fn TraceShare::equal(Self, Self) -> Bool
 pub fn TraceShare::not_equal(Self, Self) -> Bool
 pub fn TraceShare::to_repr(Self) -> @debug.Repr
 
-pub struct TraceWriter[D, T, R] {
-  // private fields
-}
+type TraceWriter[D, T, R]
 pub fn[D : Compare, T : Lattice, R : Semigroup] TraceWriter::close(Self[D, T, R]) -> Unit
 pub fn[D : Compare, T : Lattice, R : Semigroup] TraceWriter::exert(Self[D, T, R]) -> Unit
 pub fn[D : Compare, T : Lattice, R : Semigroup] TraceWriter::insert(Self[D, T, R], Batch[D, T, R]) -> Unit
@@ -1050,9 +918,7 @@ pub fn[D, T, R] TraceWriter::set_exert_logic(Self[D, T, R], (Array[(Int32, Int32
 pub fn[D, T : Lattice, R] TraceWriter::upper(Self[D, T, R]) -> Antichain[T]
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct UInt128 {
-  // private fields
-}
+type UInt128
 pub fn UInt128::UInt128(UInt64) -> Self
 pub fn UInt128::checked_add(Self, Self) -> Self?
 pub fn UInt128::compare(Self, Self) -> Int32
@@ -1085,17 +951,13 @@ pub impl Semigroup for UInt128
 pub impl Timestamp for UInt128
 pub impl TotalOrder for UInt128
 
-pub struct UpdatesBuilder[K, V, T, R] {
-  // private fields
-}
+type UpdatesBuilder[K, V, T, R]
 pub fn[K, V, T, R] UpdatesBuilder::UpdatesBuilder() -> Self[K, V, T, R]
 pub fn[K, V, T, R] UpdatesBuilder::done(Self[K, V, T, R]) -> UpdatesTyped[K, V, T, R]
 pub fn[K : Compare, V : Compare, T : Compare, R : Semigroup] UpdatesBuilder::meld(Self[K, V, T, R], UpdatesTyped[K, V, T, R]) -> Unit
 pub fn[K : Compare, V : Compare, T : Compare, R : Semigroup] UpdatesBuilder::push(Self[K, V, T, R], (K, V, T, R)) -> Unit
 
-pub struct UpdatesTyped[K, V, T, R] {
-  // private fields
-}
+type UpdatesTyped[K, V, T, R]
 pub fn[K, V, T, R] UpdatesTyped::UpdatesTyped(Array[(K, V, T, R)]) -> Self[K, V, T, R]
 pub fn[K : Eq, V : Eq, T : Lattice, R] UpdatesTyped::batch(Self[K, V, T, R], Description[T]) -> Batch[(K, V), T, R]
 pub fn[K, V, T, R] UpdatesTyped::columns(Self[K, V, T, R]) -> (ColumnLists[K], ColumnLists[V], ColumnLists[T], ColumnLists[R])
@@ -1114,15 +976,11 @@ pub fn[K, V, T, R] UpdatesTyped::suffix_chunk(Self[K, V, T, R], (Int32, Int32, I
 pub fn[K, V, T, R] UpdatesTyped::times_bounds(Self[K, V, T, R], Int32, Int32) -> (Int32, Int32)
 pub fn[K, V, T, R] UpdatesTyped::vals_bounds(Self[K, V, T, R], Int32, Int32) -> (Int32, Int32)
 
-pub struct Variable[D, T, R, S] {
-  // private fields
-}
+type Variable[D, T, R, S]
 pub fn[D, T : Lattice, R, S] Variable::set(Self[D, T, R, S], Collection[D, T, R]) -> Unit
 
 #derive(Compare, Eq, @debug.Debug)
-pub struct VectorDiff[R] {
-  // private fields
-}
+type VectorDiff[R]
 pub fn[R] VectorDiff::VectorDiff(Array[R]) -> Self[R]
 pub fn[R : Compare] VectorDiff::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] VectorDiff::equal(Self[R], Self[R]) -> Bool
@@ -1142,9 +1000,7 @@ pub impl[R : Abelian] Abelian for VectorDiff[R]
 pub impl[R : Monoid] Monoid for VectorDiff[R]
 pub impl[R : Semigroup] Semigroup for VectorDiff[R]
 
-pub struct WireCodec[T] {
-  // private fields
-}
+type WireCodec[T]
 pub fn[T] WireCodec::WireCodec(encode~ : (T) -> @json.Json, decode~ : (@json.Json) -> T?) -> Self[T]
 pub fn[T] WireCodec::from_json(Self[T], @json.Json) -> T?
 pub fn[T : @json.ToJson + @json.FromJson] WireCodec::json() -> Self[T]
@@ -1153,9 +1009,7 @@ pub fn[S] WireCodec::pointstamp_summary(Self[S]) -> Self[PointStampSummary[S]]
 pub fn[A, B] WireCodec::product(Self[A], Self[B]) -> Self[Product[A, B]]
 pub fn[T] WireCodec::to_json(Self[T], T) -> @json.Json
 
-pub struct Worker {
-  // private fields
-}
+type Worker
 pub fn Worker::Worker(clock? : () -> Duration) -> Self
 pub fn Worker::differential_logs(Self) -> LogRegistry[DifferentialEvent]
 pub fn Worker::dispose(Self) -> Unit
@@ -1169,9 +1023,7 @@ pub fn Worker::run(Self, max_steps? : Int32) -> RunResult
 pub fn[T : Lattice, S : Compare] Worker::scope(Self, T, SummaryDomain[T, S]) -> Scope[T, S]
 pub fn Worker::step(Self) -> Bool
 
-pub struct WorkerGroup {
-  // private fields
-}
+type WorkerGroup
 pub fn WorkerGroup::WorkerGroup(Int32, clock? : () -> Duration) -> Self
 pub fn WorkerGroup::dispose(Self) -> Unit
 pub fn WorkerGroup::drop_dataflow(Self, Int32) -> Unit
@@ -1183,9 +1035,7 @@ pub fn WorkerGroup::step(Self) -> Bool
 pub fn WorkerGroup::worker(Self, Int32) -> Worker
 
 #derive(Compare, Eq, Hash, @debug.Debug)
-pub struct Wrapping[R] {
-  // private fields
-}
+type Wrapping[R]
 pub fn[R] Wrapping::Wrapping(R) -> Self[R]
 pub fn[R : Compare] Wrapping::compare(Self[R], Self[R]) -> Int32
 pub fn[R : Eq] Wrapping::equal(Self[R], Self[R]) -> Bool

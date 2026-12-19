@@ -1,10 +1,10 @@
 ///|
 /// Build an immutable batch from sorted update chunks. push consumes its chunk;
 /// done consumes the builder. Equal adjacent updates are consolidated.
-pub struct BatchBuilder[D, T, R] {
-  priv mut updates : Array[(D, T, R)]
-  priv mut previous : (D, T)?
-  priv mut finished : Bool
+struct BatchBuilder[D, T, R] {
+  mut updates : Array[(D, T, R)]
+  mut previous : (D, T)?
+  mut finished : Bool
 }
 
 ///|

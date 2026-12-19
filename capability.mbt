@@ -1,10 +1,10 @@
 ///|
 /// A counted right to produce at a port. Explicit release replaces Rust Drop.
-pub struct Capability[T, S] {
-  priv owner : CapabilityOwner[T, S]
-  priv port : Int32
-  priv mut time : T
-  priv mut live : Bool
+struct Capability[T, S] {
+  owner : CapabilityOwner[T, S]
+  port : Int32
+  mut time : T
+  mut live : Bool
 }
 
 ///|
@@ -115,10 +115,10 @@ pub fn[T, S] Capability::valid_for(
 
 ///|
 /// Minimal capabilities for one output port. Insertion transfers the input handle.
-pub struct CapabilitySet[T, S] {
-  priv capabilities : Array[Capability[T, S]]
-  priv owner : CapabilityOwner[T, S]
-  priv port : Int32
+struct CapabilitySet[T, S] {
+  capabilities : Array[Capability[T, S]]
+  owner : CapabilityOwner[T, S]
+  port : Int32
 }
 
 ///|

@@ -1,9 +1,9 @@
 ///|
 /// A timestamp interval [lower, upper), observed at compaction frontier since.
-pub struct Description[T] {
-  priv lower : Antichain[T]
-  priv upper : Antichain[T]
-  priv since : Antichain[T]
+struct Description[T] {
+  lower : Antichain[T]
+  upper : Antichain[T]
+  since : Antichain[T]
 }
 
 ///|

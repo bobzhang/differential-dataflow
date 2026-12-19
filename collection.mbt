@@ -1,8 +1,8 @@
 ///|
 /// A stream of timestamped weighted updates within a worker.
-pub struct Collection[D, T, R] {
-  priv worker : Worker
-  priv channel : Channel[D, T, R]
+struct Collection[D, T, R] {
+  worker : Worker
+  channel : Channel[D, T, R]
 }
 
 ///|
@@ -144,8 +144,8 @@ pub fn[D : Compare, T : Lattice, R : Semigroup] Collection::consolidate(
 }
 
 ///|
-pub struct Probe[T] {
-  priv states : Array[Ref[Antichain[T]]]
+struct Probe[T] {
+  states : Array[Ref[Antichain[T]]]
 }
 
 ///|

@@ -2,11 +2,11 @@
 /// A fueled spine of immutable batches. Reader cuts remain available until the
 /// physical frontier permits merging. In-progress merges retain both sources;
 /// a completed merge replaces them atomically, so cursors keep stable storage.
-pub struct Spine[D, T, R] {
-  priv trace : Trace[D, T, R]
-  priv minimum : T
-  priv mut merging : (Int32, BatchMerger[D, T, R])?
-  priv mut exert_logic : (Array[(Int32, Int32, Int32)]) -> Int32?
+struct Spine[D, T, R] {
+  trace : Trace[D, T, R]
+  minimum : T
+  mut merging : (Int32, BatchMerger[D, T, R])?
+  mut exert_logic : (Array[(Int32, Int32, Int32)]) -> Int32?
 }
 
 ///|

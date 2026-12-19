@@ -1,5 +1,5 @@
 ///|
-type Socket
+priv type Socket
 
 ///|
 #borrow(host)
@@ -68,12 +68,12 @@ fn Socket::receive(self : Socket) -> String raise TransportError {
 /// all other peers connect to its host/port. POSIX native targets only. Each frame
 /// has a byte limit and an I/O deadline; partial writes/reads are handled. A failed
 /// round closes all local sockets and cannot be retried on this transport.
-pub struct TcpTransport {
-  priv sockets : Array[Socket?]
-  priv index : Int32
-  priv peers : Int32
-  priv mut closed : Bool
-  priv mut pending : TcpRound?
+struct TcpTransport {
+  sockets : Array[Socket?]
+  index : Int32
+  peers : Int32
+  mut closed : Bool
+  mut pending : TcpRound?
 }
 
 ///|

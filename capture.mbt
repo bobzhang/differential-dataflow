@@ -1,9 +1,9 @@
 ///|
 /// Exact distinct update counts in a sealed interval of the capture protocol.
-pub struct CaptureProgress[T] {
-  priv lower : Antichain[T]
-  priv upper : Antichain[T]
-  priv counts : Array[(T, Int64)]
+struct CaptureProgress[T] {
+  lower : Antichain[T]
+  upper : Antichain[T]
+  counts : Array[(T, Int64)]
 }
 
 ///|

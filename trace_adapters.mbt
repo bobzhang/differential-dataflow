@@ -50,12 +50,12 @@ pub fn[D, T, R] TraceReader::TraceReader(
 /// A custom arrangement writer and its initial independently owned reader.
 /// close must seal the trace at the empty upper frontier and notify imports;
 /// the wrapper calls it at most once. The writer must not release the reader.
-pub struct TraceBackend[D, T, R] {
-  priv reader : TraceReader[D, T, R]
-  priv write_batch : (BatchView[D, T, R]) -> Unit
-  priv finish : () -> Unit
-  priv build_batch : (Array[(D, T, R)], Description[T]) -> BatchView[D, T, R]
-  priv mut closed : Bool
+struct TraceBackend[D, T, R] {
+  reader : TraceReader[D, T, R]
+  write_batch : (BatchView[D, T, R]) -> Unit
+  finish : () -> Unit
+  build_batch : (Array[(D, T, R)], Description[T]) -> BatchView[D, T, R]
+  mut closed : Bool
 }
 
 ///|

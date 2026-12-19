@@ -1,5 +1,5 @@
 ///|
-type JournalHandle
+priv type JournalHandle
 
 ///|
 #derive(Debug)
@@ -24,9 +24,9 @@ fn JournalHandle::check(self : JournalHandle) -> Unit raise JournalError {
 /// directory. Filesystem and device fsync guarantees apply. A reader can follow
 /// a growing file; only a terminal capture progress message establishes completion.
 /// Existing logs are never overwritten. Resuming a crashed writer is not implicit.
-pub struct CaptureJournal {
-  priv handle : JournalHandle
-  priv mut failed : Bool
+struct CaptureJournal {
+  handle : JournalHandle
+  mut failed : Bool
 }
 
 ///|

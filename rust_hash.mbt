@@ -1,8 +1,8 @@
 ///|
 /// FNV-1a hasher used by upstream Hashable. Numeric writes use little-endian
 /// encoding, matching the pinned Rust oracle on supported 64-bit hosts.
-pub struct FnvHasher {
-  priv mut state : UInt64
+struct FnvHasher {
+  mut state : UInt64
 }
 
 ///|

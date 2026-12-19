@@ -2,10 +2,10 @@
 /// A cursor merging retained immutable batch indexes. Construction retains the
 /// batches without copying update history. Times are visited per batch and are
 /// not consolidated across batches, matching upstream CursorList.
-pub struct Cursor[K, V, T, R] {
-  priv cursors : Array[BatchCursor[K, V, T, R]]
-  priv min_keys : Array[Int32]
-  priv min_vals : Array[Int32]
+struct Cursor[K, V, T, R] {
+  cursors : Array[BatchCursor[K, V, T, R]]
+  min_keys : Array[Int32]
+  min_vals : Array[Int32]
 }
 
 ///|

@@ -1,17 +1,17 @@
 ///|
 /// A trace-reader capability independent of storage and timestamp representation.
 /// Clone retains an independent compaction capability. Release explicitly.
-pub struct TraceReader[D, T, R] {
-  priv copy_reader : () -> TraceReader[D, T, R]
-  priv drop_reader : () -> Unit
-  priv read_upper : () -> Antichain[T]
-  priv read_logical : () -> Antichain[T]
-  priv read_physical : () -> Antichain[T]
-  priv compact_logical : (Antichain[T]) -> Unit
-  priv compact_physical : (Antichain[T]) -> Unit
-  priv read_batches : (Antichain[T]) -> Array[BatchView[D, T, R]]?
-  priv listen : ((BatchView[D, T, R]) -> Unit) -> () -> Unit
-  priv mut live : Bool
+struct TraceReader[D, T, R] {
+  copy_reader : () -> TraceReader[D, T, R]
+  drop_reader : () -> Unit
+  read_upper : () -> Antichain[T]
+  read_logical : () -> Antichain[T]
+  read_physical : () -> Antichain[T]
+  compact_logical : (Antichain[T]) -> Unit
+  compact_physical : (Antichain[T]) -> Unit
+  read_batches : (Antichain[T]) -> Array[BatchView[D, T, R]]?
+  listen : ((BatchView[D, T, R]) -> Unit) -> () -> Unit
+  mut live : Bool
 }
 
 ///|

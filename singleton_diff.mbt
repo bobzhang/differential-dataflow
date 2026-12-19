@@ -1,8 +1,8 @@
 ///|
 /// MoonBit counterpart of Rust's one-element difference tuple `(R,)`.
 #derive(Eq, Compare, Debug, Hash)
-pub struct SingletonDiff[R] {
-  priv inner : R
+struct SingletonDiff[R] {
+  inner : R
 }
 
 ///|

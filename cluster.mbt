@@ -28,12 +28,12 @@ priv struct ClusterState {
 /// peer, in peer-index order. Processes may run operators concurrently between
 /// barriers. Supply exchange for blocking I/O or async_exchange for host-polled
 /// I/O. Transport errors terminate this worker; replay is never implicit.
-pub struct ClusterWorker {
-  priv worker : Worker
-  priv index : Int32
-  priv peers : Int32
-  priv exchange : ExchangeDriver
-  priv state : ClusterState
+struct ClusterWorker {
+  worker : Worker
+  index : Int32
+  peers : Int32
+  exchange : ExchangeDriver
+  state : ClusterState
 }
 
 ///|
@@ -83,11 +83,11 @@ pub fn ClusterWorker::peers(self : ClusterWorker) -> Int32 {
 ///|
 /// Build the same scopes, ports, summaries and exchanges in the same order on
 /// every peer. Data, input capabilities and input progress may differ by peer.
-pub struct DistributedScope[T, S] {
-  priv scope : Scope[T, S]
-  priv cluster : ClusterWorker
-  priv time_codec : WireCodec[T]
-  priv summary_codec : WireCodec[S]
+struct DistributedScope[T, S] {
+  scope : Scope[T, S]
+  cluster : ClusterWorker
+  time_codec : WireCodec[T]
+  summary_codec : WireCodec[S]
 }
 
 ///|

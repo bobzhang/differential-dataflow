@@ -69,8 +69,8 @@ pub impl[A : Lattice, B : Lattice] Lattice for Product[A, B] with fn meet(
 
 ///|
 /// Minimal incomparable timestamps; empty means no future times remain.
-pub struct Antichain[T] {
-  priv elements : Array[T]
+struct Antichain[T] {
+  elements : Array[T]
 }
 
 ///|

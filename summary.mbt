@@ -1,11 +1,11 @@
 ///|
 /// Explicit timestamp/summary association, replacing Rust's associated Summary type.
 /// Functions must obey Timely's monotonicity, identity and composition laws.
-pub struct SummaryDomain[T, S] {
-  priv identity : S
-  priv apply : (S, T) -> T?
-  priv compose : (S, S) -> S?
-  priv less_equal : (S, S) -> Bool
+struct SummaryDomain[T, S] {
+  identity : S
+  apply : (S, T) -> T?
+  compose : (S, S) -> S?
+  less_equal : (S, S) -> Bool
 }
 
 ///|

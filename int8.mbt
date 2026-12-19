@@ -2,8 +2,8 @@
 /// Signed 8-bit integer. Construction and difference arithmetic wrap modulo 256;
 /// timestamp advancement uses checked addition instead.
 #derive(Eq, Compare, Debug, Hash)
-pub struct Int8 {
-  priv value : Int32
+struct Int8 {
+  value : Int32
 }
 
 ///|

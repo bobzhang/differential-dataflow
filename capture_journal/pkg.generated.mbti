@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "bobzhang/differential/capture_journal"
 
 import {
@@ -16,16 +16,12 @@ pub suberror JournalError {
 pub fn JournalError::to_repr(Self) -> @debug.Repr
 
 // Types and methods
-pub struct CaptureJournal {
-  // private fields
-}
+type CaptureJournal
 pub fn[D, T, R] CaptureJournal::append(Self, @differential.CaptureMessage[D, T, R], @differential.WireCodec[@differential.CaptureMessage[D, T, R]]) -> Unit raise JournalError
 pub fn CaptureJournal::close(Self) -> Unit raise JournalError
 pub fn CaptureJournal::create(String, max_frame_bytes? : Int32) -> Self raise JournalError
 pub fn[D, T, R] CaptureJournal::next(Self, @differential.WireCodec[@differential.CaptureMessage[D, T, R]]) -> @differential.CaptureMessage[D, T, R]? raise JournalError
 pub fn CaptureJournal::open(String, max_frame_bytes? : Int32) -> Self raise JournalError
-
-type JournalHandle
 
 // Type aliases
 

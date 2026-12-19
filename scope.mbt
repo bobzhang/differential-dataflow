@@ -124,12 +124,12 @@ fn[T : Lattice, S] ScopeProgress::publish(self : ScopeProgress[T, S]) -> Unit {
 ///|
 /// A timestamp domain with counted progress through cyclic operator graphs.
 /// Build all operators and feedback edges before sending data or stepping the worker.
-pub struct Scope[T, S] {
-  priv worker : Worker
-  priv minimum : T
-  priv domain : SummaryDomain[T, S]
-  priv progress : ScopeProgress[T, S]
-  priv context : ProgressContext[T]
+struct Scope[T, S] {
+  worker : Worker
+  minimum : T
+  domain : SummaryDomain[T, S]
+  progress : ScopeProgress[T, S]
+  context : ProgressContext[T]
 }
 
 ///|

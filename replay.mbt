@@ -1,12 +1,12 @@
 ///|
 /// Reorders and deduplicates capture protocol messages. Missing updates keep
 /// progress pending even if their progress statements have already arrived.
-pub struct Replayer[D, T, R] {
-  priv mut updates : Array[(D, T, R)]
-  priv mut reported : Antichain[T]
-  priv mut progress : Antichain[T]
-  priv counts : MutableAntichain[T]
-  priv mut statements : Array[CaptureProgress[T]]
+struct Replayer[D, T, R] {
+  mut updates : Array[(D, T, R)]
+  mut reported : Antichain[T]
+  mut progress : Antichain[T]
+  counts : MutableAntichain[T]
+  mut statements : Array[CaptureProgress[T]]
 }
 
 ///|
@@ -72,10 +72,10 @@ pub fn[D : Compare, T : Lattice, R : Compare] Replayer::push(
 }
 
 ///|
-pub struct ReplayInput[D, T, R] {
-  priv replayer : Replayer[D, T, R]
-  priv output : Channel[D, T, R]
-  priv mut closed : Bool
+struct ReplayInput[D, T, R] {
+  replayer : Replayer[D, T, R]
+  output : Channel[D, T, R]
+  mut closed : Bool
 }
 
 ///|

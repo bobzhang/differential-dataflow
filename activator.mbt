@@ -1,9 +1,9 @@
 ///|
 /// A cloneable local activation handle. It retains the scheduler, not the worker
 /// or operator closure. Activations are coalesced until the operator runs.
-pub struct Activator {
-  priv scheduler : Scheduler
-  priv slot : Ref[Int32?]
+struct Activator {
+  scheduler : Scheduler
+  slot : Ref[Int32?]
 }
 
 ///|

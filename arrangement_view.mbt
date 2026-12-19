@@ -1,9 +1,9 @@
 ///|
 /// An arrangement backed by a retained trace view. Entering a scope adapts batch
 /// timestamps lazily and preserves the original index and reader compaction pins.
-pub struct ArrangementView[K, V, T, R] {
-  priv collection : Collection[(K, V), T, R]
-  priv trace : TraceReader[(K, V), T, R]
+struct ArrangementView[K, V, T, R] {
+  collection : Collection[(K, V), T, R]
+  trace : TraceReader[(K, V), T, R]
 }
 
 ///|

@@ -15,9 +15,9 @@ pub fn[T : Lattice] Antichain::less_than(self : Antichain[T], time : T) -> Bool 
 
 ///|
 /// Reference counts of outstanding timestamps and their minimal positive frontier.
-pub struct MutableAntichain[T] {
-  priv counts : ChangeBatch[T]
-  priv mut frontier : Antichain[T]
+struct MutableAntichain[T] {
+  counts : ChangeBatch[T]
+  mut frontier : Antichain[T]
 }
 
 ///|

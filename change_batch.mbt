@@ -1,8 +1,8 @@
 ///|
 /// Consolidates signed counts by key, removing zero totals.
-pub struct ChangeBatch[T] {
-  priv mut updates : Array[(T, Int64)]
-  priv mut clean : Int32
+struct ChangeBatch[T] {
+  mut updates : Array[(T, Int64)]
+  mut clean : Int32
 }
 
 ///|

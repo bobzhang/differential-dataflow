@@ -1,8 +1,8 @@
 ///|
 /// A differential fixed-point variable. Set its definition once before execution.
-pub struct Variable[D, T, R, S] {
-  priv feedback : Feedback[D, T, R, S]
-  priv source : Collection[D, T, R]?
+struct Variable[D, T, R, S] {
+  feedback : Feedback[D, T, R, S]
+  source : Collection[D, T, R]?
 }
 
 ///|
