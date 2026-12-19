@@ -1,6 +1,6 @@
 name = "bobzhang/differential"
 
-version = "0.1.4"
+version = "0.1.5"
 
 repository = "https://github.com/bobzhang/differential-dataflow"
 
