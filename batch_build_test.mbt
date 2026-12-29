@@ -62,7 +62,8 @@ test "fueled batch merger compacts groups incrementally and releases sources" {
 }
 
 ///|
-test "panic premature batch merger completion" {
+#panic
+test "premature batch merger completion" {
   let left = @differential.Batch(
     [(1, 0L, 1L)],
     lower=Antichain([0L]),
@@ -76,7 +77,8 @@ test "panic premature batch merger completion" {
 }
 
 ///|
-test "panic late batcher input" {
+#panic
+test "late batcher input" {
   let batcher : @differential.Batcher[Int32, Int64, Int64] = Batcher(0L)
   let _ = batcher.seal(Antichain([3L]))
   batcher.push([(1, 2L, 1L)])

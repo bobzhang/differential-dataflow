@@ -71,7 +71,8 @@ test "identity region preserves data timestamps and closure" {
 }
 
 ///|
-test "panic data-dependent refinement cannot precede the lifted input capability" {
+#panic
+test "data-dependent refinement cannot precede the lifted input capability" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let (input, source) : (

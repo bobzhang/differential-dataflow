@@ -183,7 +183,8 @@ test "activated replay emits unique records before progress is sealed" {
 }
 
 ///|
-test "panic source replay rejects conflicting weights for one data and time" {
+#panic
+test "source replay rejects conflicting weights for one data and time" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let inbox : Array[@differential.CaptureMessage[Int32, Int64, Int64]] = [

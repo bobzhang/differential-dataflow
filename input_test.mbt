@@ -31,7 +31,8 @@ test "buffered inputs publish progress only after flush and close" {
 }
 
 ///|
-test "panic input update in past" {
+#panic
+test "input update in past" {
   let input : @differential.InputSession[Int32, Int64, Int64] = InputSession(
     2,
     deliver=fn(_, _) {  },
@@ -40,7 +41,8 @@ test "panic input update in past" {
 }
 
 ///|
-test "panic input incomparable time" {
+#panic
+test "input incomparable time" {
   let input : @differential.InputSession[
     Int32,
     @differential.Product[Int64, Int64],
@@ -50,7 +52,8 @@ test "panic input incomparable time" {
 }
 
 ///|
-test "panic closed input" {
+#panic
+test "closed input" {
   let input : @differential.InputSession[Int32, Int64, Int64] = InputSession(
     0,
     deliver=fn(_, _) {  },

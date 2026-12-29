@@ -44,7 +44,8 @@ test "spilled batches preserve columns snapshots and merge cancellation" {
 }
 
 ///|
-test "panic spill store corruption is detected before decoding" {
+#panic
+test "spill store corruption is detected before decoding" {
   let policy : @differential.SpillPolicy[(Int32, Int32), Int64, Int64] = SpillPolicy(
     0L,
     store=BytesStore(fn(_) { BytesSource(fn() { b"damaged" }) }),
@@ -59,7 +60,8 @@ test "panic spill store corruption is detected before decoding" {
 }
 
 ///|
-test "panic negative spill budget" {
+#panic
+test "negative spill budget" {
   let _ : @differential.SpillPolicy[Int32, Int64, Int64] = SpillPolicy(
     -1L,
     store=BytesStore(fn(bytes) { BytesSource(fn() { bytes }) }),

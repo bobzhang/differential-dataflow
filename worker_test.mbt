@@ -75,7 +75,8 @@ test "empty collection retains input capability until closed" {
 }
 
 ///|
-test "panic graph mutation after execution" {
+#panic
+test "graph mutation after execution" {
   let worker = @differential.Worker()
   let (_, collection) : (
     @differential.InputSession[Int32, Int64, Int64],

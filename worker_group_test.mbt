@@ -92,7 +92,8 @@ test "partitioned joins combine records that originated on different workers" {
 }
 
 ///|
-test "panic a callback cannot step a different peer in the same group" {
+#panic
+test "a callback cannot step a different peer in the same group" {
   let group = @differential.WorkerGroup(2)
   let scopes = group.scopes(0L, @differential.SummaryDomain::int64())
   let sources : Array[

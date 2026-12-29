@@ -14,7 +14,8 @@ test "temporary file sources survive other appends and out-of-order reads" {
 }
 
 ///|
-test "panic read after spill file close" {
+#panic
+test "read after spill file close" {
   let file = @spill_file.SpillFile()
   let source = file.store().store(b"page")
   file.close()
