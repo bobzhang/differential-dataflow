@@ -61,7 +61,8 @@ test "new coordinated scopes can exchange after previous scopes complete" {
 }
 
 ///|
-test "panic existing counted scope is frozen after input flush" {
+#panic
+test "existing counted scope is frozen after input flush" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let (input, values) : (
@@ -74,7 +75,8 @@ test "panic existing counted scope is frozen after input flush" {
 }
 
 ///|
-test "panic existing scope cannot gain a nested scope after execution" {
+#panic
+test "existing scope cannot gain a nested scope after execution" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let _ = worker.run()
@@ -82,7 +84,8 @@ test "panic existing scope cannot gain a nested scope after execution" {
 }
 
 ///|
-test "panic replay progress freezes the scope before worker execution" {
+#panic
+test "replay progress freezes the scope before worker execution" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let (input, _) : (

@@ -124,7 +124,8 @@ test "operator input capabilities allow multiple incomparable path summaries" {
 }
 
 ///|
-test "panic input capability cannot escape its borrowed callback" {
+#panic
+test "input capability cannot escape its borrowed callback" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let (input, values) : (
@@ -155,7 +156,8 @@ test "panic input capability cannot escape its borrowed callback" {
 }
 
 ///|
-test "panic unfinished operator builder cannot run" {
+#panic
+test "unfinished operator builder cannot run" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   let _ = scope.operator()

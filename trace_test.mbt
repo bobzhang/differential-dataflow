@@ -114,13 +114,15 @@ test "sustained trace updates with bounded compacted history" {
 }
 
 ///|
-test "panic query at unfinished timestamp" {
+#panic
+test "query at unfinished timestamp" {
   let trace : @differential.Trace[Int32, Int64, Int64] = Trace(0)
   let _ = trace.snapshot(0)
 }
 
 ///|
-test "panic query before compaction" {
+#panic
+test "query before compaction" {
   let trace : @differential.Trace[Int32, Int64, Int64] = Trace(0)
   trace.insert(Batch([(1, 0L, 1L)], lower=Antichain([0L]), upper=Antichain([])))
   trace.set_logical_compaction(Antichain([2L]))
@@ -128,7 +130,8 @@ test "panic query before compaction" {
 }
 
 ///|
-test "panic batch outside interval" {
+#panic
+test "batch outside interval" {
   let _ : @differential.Batch[Int32, Int64, Int64] = Batch(
     [(1, 2L, 1L)],
     lower=Antichain([0L]),
@@ -137,7 +140,8 @@ test "panic batch outside interval" {
 }
 
 ///|
-test "panic noncontiguous trace batch" {
+#panic
+test "noncontiguous trace batch" {
   let trace : @differential.Trace[Int32, Int64, Int64] = Trace(0)
   trace.insert(
     Batch([(1, 2L, 1L)], lower=Antichain([2L]), upper=Antichain([3L])),
@@ -184,7 +188,8 @@ test "trace close and empty interval traversal preserve exact cuts" {
 }
 
 ///|
-test "panic trace batch without progress" {
+#panic
+test "trace batch without progress" {
   let trace : @differential.Trace[Int32, Int64, Int64] = Trace(0L)
   trace.insert(
     @differential.Batch::empty(lower=Antichain([0L]), upper=Antichain([0L])),

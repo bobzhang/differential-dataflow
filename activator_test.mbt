@@ -95,14 +95,16 @@ test "timed activations expose host wakeup delays and preserve duplicate deadlin
 }
 
 ///|
-test "panic timed activation without a host clock" {
+#panic
+test "timed activation without a host clock" {
   let worker = @differential.Worker()
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())
   scope.operator().activator().activate_after(Duration(1UL))
 }
 
 ///|
-test "panic monotonic activation clock moved backward" {
+#panic
+test "monotonic activation clock moved backward" {
   let now = Ref(@differential.Duration(5UL))
   let worker = @differential.Worker(clock=fn() { now.val })
   let scope = worker.scope(0L, @differential.SummaryDomain::int64())

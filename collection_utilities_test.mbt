@@ -95,7 +95,8 @@ test "collection composition and in-place mapping preserve weighted timestamp eq
 }
 
 ///|
-test "panic collection assert_empty detects nonzero consolidated updates" {
+#panic
+test "collection assert_empty detects nonzero consolidated updates" {
   let worker = @differential.Worker()
   let (input, source) : (
     @differential.InputSession[Int32, Int64, Int64],

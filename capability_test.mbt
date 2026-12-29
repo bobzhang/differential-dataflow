@@ -54,7 +54,8 @@ test "capability sets transfer handles and preserve incomparable capabilities" {
 }
 
 ///|
-test "panic capability set rejects a different output port" {
+#panic
+test "capability set rejects a different output port" {
   let graph = @differential.ProgressGraph(@differential.SummaryDomain::int64())
   let a = graph.add_port()
   let b = graph.add_port()
