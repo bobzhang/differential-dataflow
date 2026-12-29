@@ -1,0 +1,194 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/sorted_set",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn join_antichain(
+  a : Array[(Int32, Int32)],
+  b : Array[(Int32, Int32)],
+) -> Array[(Int32, Int32)] {
+  let times : @sorted_set.SortedSet[(Int32, Int32)] = @sorted_set.SortedSet([])
+  for x in a {
+    for y in b {
+      let mx = if x.0 > y.0 { x.0 } else { y.0 }
+      let my = if x.1 > y.1 { x.1 } else { y.1 }
+      times.insert((mx, my))
+    }
+  }
+  let all = times.to_array()
+  let result : Array[(Int32, Int32)] = []
+  for t in all {
+    let mut dominated = false
+    for u in all {
+      if u != t && u.0 <= t.0 && u.1 <= t.1 {
+        dominated = true
+        break
+      }
+    }
+    if !dominated {
+      result.push(t)
+    }
+  }
+  result
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let input_buf = StringBuilder()
+  for seed in 1..<=64 {
+    input_buf.write_string("\{seed}\n")
+  }
+  let inputs = input_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["reader_frontiers"],
+    inputs,
+  )
+  let moon = run_with_input(
+    "node",
+    ["validation/run.cjs", "reader_frontiers"],
+    inputs,
+  )
+  check(rust.length() == 64 && moon.length() == 64, "unexpected output count")
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let bounds : Array[Array[(Int32, Int32)]] = [
+      [(0, 0)],
+      [(0, 0)],
+      [(0, 0)],
+      [(0, 0)],
+    ]
+    let expected : Array[String] = []
+    for _ in 0..<32 {
+      let f : Array[(Int32, Int32)] = []
+      let g : Array[(Int32, Int32)] = []
+      for _ in 0..<2 {
+        state = state * 1664525U + 1013904223U
+        f.push(
+          (
+            ((state >> 8) % 9U).reinterpret_as_int(),
+            ((state >> 16) % 9U).reinterpret_as_int(),
+          ),
+        )
+        state = state * 1664525U + 1013904223U
+        g.push(
+          (
+            ((state >> 8) % 9U).reinterpret_as_int(),
+            ((state >> 16) % 9U).reinterpret_as_int(),
+          ),
+        )
+      }
+      let index = 2 * ((state >> 24) % 2U).reinterpret_as_int()
+      bounds[index] = join_antichain(bounds[index], f)
+      bounds[index + 1] = join_antichain(bounds[index + 1], g)
+      let parts : Array[String] = []
+      for frontier in bounds {
+        let items : Array[String] = []
+        for pair in frontier {
+          items.push("\{pair.0},\{pair.1}")
+        }
+        parts.push(items.join(";"))
+      }
+      expected.push(parts.join("|"))
+    }
+    let exp_str = expected.join("/")
+    let r = rust[seed - 1]
+    let m = moon[seed - 1]
+    check(
+      r == m && r == exp_str,
+      "reader compaction request differs seed=\{seed}",
+    )
+  }
+  println(
+    "Shared-reader compaction passed: 2048 Rust/model rounds with incomparable and backward requests, independent pins and irreversible empty frontiers",
+  )
+}

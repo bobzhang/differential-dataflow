@@ -1,0 +1,183 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/sorted_set",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn presence_expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let updates : Array[(Int32, Int32, Int32, Int32)] = []
+  for _ in 0..<48 {
+    state = state * 1664525U + 1013904223U
+    let i = ((state >> 8) % 375U).reinterpret_as_int()
+    updates.push((i / 125, i % 5, i / 25 % 5, i / 5 % 5))
+  }
+  let snapshots : Array[String] = []
+  for x in 0..<5 {
+    for y in 0..<5 {
+      let seen : @sorted_set.SortedSet[(Int32, Int32)] = @sorted_set.SortedSet([])
+      for u in updates {
+        if u.2 <= x && u.3 <= y {
+          seen.insert((u.0, u.1))
+        }
+      }
+      let rows : Array[String] = []
+      for kv in seen {
+        rows.push("\{kv.0},\{kv.1}")
+      }
+      snapshots.push(rows.join(";"))
+    }
+  }
+  snapshots.join("/")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let data32_buf = StringBuilder()
+  for seed in 1..<=32 {
+    data32_buf.write_string("\{seed}\n")
+  }
+  let data32 = data32_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["core_reduce"],
+    data32,
+  )
+  let regular = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["stream_reduce"],
+    data32,
+  )
+  check(
+    rust.length() == 32 && regular.length() == 32 && rust == regular,
+    "rust core_reduce != stream_reduce",
+  )
+  for mode in ["core_reduce", "arranged_core_reduce", "entered_core_reduce"] {
+    let moon = run_with_input("node", ["validation/run.cjs", mode], data32)
+    check(moon.length() == 32, "\{mode}: unexpected output count")
+    for seed in 1..<=32 {
+      let r = rust[seed - 1]
+      let m = moon[seed - 1]
+      check(r == m, "\{mode} seed=\{seed}\nRust \{r}\nMoon \{m}")
+    }
+  }
+  let data128_buf = StringBuilder()
+  for seed in 1..<=128 {
+    data128_buf.write_string("\{seed}\n")
+  }
+  let data128 = data128_buf.to_string()
+  let p_rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["core_presence"],
+    data128,
+  )
+  let p_moon = run_with_input(
+    "node",
+    ["validation/run.cjs", "core_presence"],
+    data128,
+  )
+  check(
+    p_rust.length() == 128 && p_moon.length() == 128,
+    "core_presence unexpected output count",
+  )
+  for seed in 1..<=128 {
+    let r = p_rust[seed - 1]
+    let m = p_moon[seed - 1]
+    let model = presence_expected(seed)
+    check(
+      r == m && r == model,
+      "presence seed=\{seed}\nRust \{r}\nMoon \{m}\nModel \{model}",
+    )
+  }
+  println(
+    "Core reduction passed: 2304 streamed partial-order epochs and 3200 presence-only snapshots against Rust, with independent presence recomputation",
+  )
+}

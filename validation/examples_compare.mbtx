@@ -1,0 +1,257 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/sorted_set",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_capture(cmd : String, args : Array[String]) -> String {
+  let res = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, stdout=Collect, stderr=Inherit, accepted_exit_code=code => {
+      code == 0
+    })
+  })
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let mut edges : @sorted_set.SortedSet[(Int32, Int32)] = @sorted_set.SortedSet([],
+  )
+  let snapshots : Array[String] = []
+  for epoch in 0..<12 {
+    if epoch == 11 {
+      edges = @sorted_set.SortedSet([])
+    } else if epoch > 0 {
+      for _ in 0..<10 {
+        state = state * 1664525U + 1013904223U
+        let i = ((state >> 8) % 64U).reinterpret_as_int()
+        let edge = (i / 8, i % 8)
+        if edges.contains(edge) {
+          edges.remove(edge)
+        } else {
+          edges.insert(edge)
+        }
+      }
+    }
+    let degrees : Map[Int32, Int32] = Map([])
+    let nodes : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+    for e in edges {
+      degrees[e.0] = degrees.get(e.0).unwrap_or(0) + 1
+      nodes.insert(e.0)
+      nodes.insert(e.1)
+    }
+    let histogram : @sorted_map.SortedMap[Int32, Int32] = @sorted_map.SortedMap([],
+    )
+    for _, deg in degrees {
+      histogram[deg] = histogram.get(deg).unwrap_or(0) + 1
+    }
+    let mut ranks : Map[Int32, Int64] = Map([])
+    for node in nodes {
+      ranks[node] = 6_000_000L
+    }
+    for _ in 0..<(seed % 5 + 1) {
+      let following : Map[Int32, Int64] = Map([])
+      for node in nodes {
+        following[node] = 1_000_000L
+      }
+      for e in edges {
+        let a = e.0
+        let b = e.1
+        let deg_a = degrees.get(a).unwrap_or(1).to_int64()
+        let rank_a = ranks.get(a).unwrap_or(0L)
+        following[b] = following.get(b).unwrap_or(0L) +
+          5L * rank_a / (6L * deg_a)
+      }
+      ranks = following
+    }
+    let by_item : @sorted_map.SortedMap[Int32, @sorted_set.SortedSet[Int32]] = @sorted_map.SortedMap([],
+    )
+    for e in edges {
+      let (user, item) = e
+      if degrees.get(user).unwrap_or(0) < 4 {
+        match by_item.get(item) {
+          Some(s) => s.insert(user)
+          None => by_item[item] = @sorted_set.SortedSet([user])
+        }
+      }
+    }
+    let items : Array[Int32] = []
+    for k, _ in by_item {
+      items.push(k)
+    }
+    let scores : Array[String] = []
+    for a in items {
+      let set_a = by_item.get(a).unwrap()
+      for b in items {
+        if a <= b {
+          continue
+        }
+        let set_b = by_item.get(b).unwrap()
+        let mut intersection = 0
+        for u in set_a {
+          if set_b.contains(u) {
+            intersection += 1
+          }
+        }
+        let union = set_a.length() + set_b.length() - intersection
+        if intersection * 20 > union {
+          scores.push("\{a},\{b},\{intersection},\{union},1")
+        }
+      }
+    }
+    let rank_parts : Array[String] = []
+    for node in nodes {
+      let rank = ranks.get(node).unwrap_or(0L)
+      rank_parts.push("\{node},\{rank}")
+    }
+    let hist_parts : Array[String] = []
+    for deg, count in histogram {
+      hist_parts.push("\{deg},\{count},1")
+    }
+    snapshots.push(
+      [rank_parts.join(";"), hist_parts.join(";"), scores.join(";")].join("|"),
+    )
+  }
+  snapshots.join("/")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    let pins_text = @fs.read_text("validation/pins.json")
+    let pins : Map[String, String] = @json.from_json(@json.parse(pins_text))
+    for name, pin in pins {
+      let rev = run_capture("git", ["-C", ".repos/\{name}", "rev-parse", "HEAD"])
+      check(rev == pin, "pin mismatch for \{name}: expected \{pin}, got \{rev}")
+      let dirty = run_capture("git", [
+        "-C",
+        ".repos/\{name}",
+        "status",
+        "--porcelain",
+      ])
+      check(dirty.is_empty(), "dirty reference repo: \{name}")
+    }
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let data_buf = StringBuilder()
+  for seed in 1..<=32 {
+    data_buf.write_string("\{seed}\n")
+  }
+  let data = data_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["examples"],
+    data,
+  )
+  let moon = run_with_input("node", ["validation/run.cjs", "examples"], data)
+  check(rust.length() == 32 && moon.length() == 32, "unexpected output count")
+  for seed in 1..<=32 {
+    let r = rust[seed - 1]
+    let m = moon[seed - 1]
+    let e = expected(seed)
+    let rp : Array[StringView] = r.split("/").collect()
+    let mp : Array[StringView] = m.split("/").collect()
+    let ep : Array[StringView] = e.split("/").collect()
+    let n = if rp.length() < mp.length() { rp.length() } else { mp.length() }
+    let n2 = if n < ep.length() { n } else { ep.length() }
+    for epoch in 0..<n2 {
+      check(
+        rp[epoch] == mp[epoch] && rp[epoch] == ep[epoch],
+        "example seed=\{seed} epoch=\{epoch}\nRust \{rp[epoch]}\nMoon \{mp[epoch]}\nModel \{ep[epoch]}",
+      )
+    }
+    check(r == m && r == e, "example mismatch seed=\{seed}")
+  }
+  println(
+    "Examples passed: 384 incremental epochs for PageRank, degree histograms, and recommendations against Rust and full recomputation",
+  )
+}

@@ -1,0 +1,198 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/sorted_map",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+type EnvelopeRow = (Int32, Int32, Int32, Int32, Int32)
+
+///|
+fn format_sorted(rows : Array[EnvelopeRow]) -> String {
+  let sorted = rows.copy()
+  sorted.sort()
+  let parts : Array[String] = []
+  for r in sorted {
+    parts.push("\{r.0},\{r.1},\{r.2},\{r.3},\{r.4}")
+  }
+  parts.join(";")
+}
+
+///|
+fn expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let seen : Array[EnvelopeRow] = []
+  let mut pending : Array[EnvelopeRow] = []
+  let results : Array[String] = []
+  for epoch in 0..<12 {
+    let batch : Array[(Int32, Int32, Int32)] = []
+    for _ in 0..<6 {
+      state = state * 1664525U + 1013904223U
+      let d = ((state >> 8) % 8U).reinterpret_as_int()
+      batch.push((d, epoch + 10 + d % 3, (state % 5U).reinterpret_as_int() - 2))
+    }
+    let consolidated : @sorted_map.SortedMap[(Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    for item in batch {
+      let key = (item.0, item.1)
+      consolidated[key] = consolidated.get(key).unwrap_or(0) + item.2
+    }
+    for key, r in consolidated {
+      if r != 0 {
+        seen.push((0, epoch, key.0, key.1, r))
+      }
+    }
+    for item in batch {
+      let (d, t, r) = item
+      let t1 = if t > d % 7 * 5 { t } else { d % 7 * 5 }
+      let t2 = if t > d % 5 * 7 { t } else { d % 5 * 7 }
+      seen.push((1, epoch, d, t - 3, r))
+      seen.push((4, epoch, d, t, r))
+      seen.push((5, epoch, d, t, r))
+      seen.push((3, epoch, d + 1, t1, 2 * r))
+      seen.push((3, epoch, d + 1, t2, -r))
+      pending.push((2, epoch + 2, d, t + 5, r))
+    }
+    let next_pending : Array[EnvelopeRow] = []
+    for row in pending {
+      if row.1 < epoch + 1 {
+        seen.push(row)
+      } else {
+        next_pending.push(row)
+      }
+    }
+    pending = next_pending
+    results.push(format_sorted(seen))
+  }
+  for row in pending {
+    seen.push(row)
+  }
+  results.push(format_sorted(seen))
+  results.join("/")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let data_buf = StringBuilder()
+  for seed in 1..<=32 {
+    data_buf.write_string("\{seed}\n")
+  }
+  let data = data_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["envelopes"],
+    data,
+  )
+  let moon = run_with_input("node", ["validation/run.cjs", "envelopes"], data)
+  check(rust.length() == 32 && moon.length() == 32, "unexpected output count")
+  for seed in 1..<=32 {
+    let r = rust[seed - 1]
+    let m = moon[seed - 1]
+    let model = expected(seed)
+    if !(r == m && r == model) {
+      let rp : Array[StringView] = r.split("/").collect()
+      let mp : Array[StringView] = m.split("/").collect()
+      let ep : Array[StringView] = model.split("/").collect()
+      let n = if rp.length() < mp.length() { rp.length() } else { mp.length() }
+      let n2 = if n < ep.length() { n } else { ep.length() }
+      for phase in 0..<n2 {
+        if !(rp[phase] == mp[phase] && rp[phase] == ep[phase]) {
+          fail_msg(
+            "capability seed=\{seed} phase=\{phase}\nRust \{rp[phase]}\nMoon \{mp[phase]}\nModel \{ep[phase]}",
+          )
+        }
+      }
+      fail_msg("phase count differs seed=\{seed}")
+    }
+  }
+  println(
+    "Message capabilities passed: 2496 operator snapshots against Rust and an independent model, including delayed delivery, future records, negative summaries, nested entry and batch forwarding",
+  )
+}

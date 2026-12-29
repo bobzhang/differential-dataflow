@@ -1,0 +1,175 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/sorted_set",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let edges : Map[(Int32, Int32), Int32] = Map([])
+  let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+  let rows : Array[String] = []
+  let inf = 1 << 30
+  for epoch in 0..<16 {
+    if epoch == 0 || epoch == 8 {
+      state = state * 1664525U + 1013904223U
+      roots.insert(((state >> 8) % 12U).reinterpret_as_int())
+    }
+    for _ in 0..<4 {
+      state = state * 1664525U + 1013904223U
+      let i = ((state >> 8) % 144U).reinterpret_as_int()
+      let edge = (i / 12, i % 12)
+      let weight = (state % 10U).reinterpret_as_int()
+      let prev = edges.get(edge).unwrap_or(10)
+      edges[edge] = if weight < prev { weight } else { prev }
+    }
+    let dist : FixedArray[Int32] = FixedArray::make(12, inf)
+    let visited : FixedArray[Bool] = FixedArray::make(12, false)
+    for root in roots {
+      dist[root] = 0
+    }
+    for _ in 0..<12 {
+      let mut best_node = -1
+      let mut best_dist = inf
+      for node in 0..<12 {
+        if !visited[node] && dist[node] < best_dist {
+          best_dist = dist[node]
+          best_node = node
+        }
+      }
+      if best_node == -1 {
+        break
+      }
+      visited[best_node] = true
+      for edge, weight in edges {
+        if edge.0 == best_node && best_dist + weight < dist[edge.1] {
+          dist[edge.1] = best_dist + weight
+        }
+      }
+    }
+    let entries : Array[String] = []
+    for k in 0..<12 {
+      if dist[k] < inf {
+        entries.push("\{k},\{dist[k]}")
+      }
+    }
+    rows.push(entries.join(";"))
+  }
+  rows.join("/")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let data_buf = StringBuilder()
+  for seed in 1..<=64 {
+    data_buf.write_string("\{seed}\n")
+  }
+  let data = data_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["monoid_bfs"],
+    data,
+  )
+  let moon = run_with_input("node", ["validation/run.cjs", "monoid_bfs"], data)
+  check(rust.length() == 64 && moon.length() == 64, "unexpected output count")
+  for seed in 1..<=64 {
+    let r = rust[seed - 1]
+    let m = moon[seed - 1]
+    let model = expected(seed)
+    check(
+      r == m && r == model,
+      "min-plus seed=\{seed}\nRust \{r}\nMoon \{m}\nDijkstra \{model}",
+    )
+  }
+  println(
+    "Min-plus feedback passed: 1024 graph epochs with decreasing weights, zero-weight cycles, and new roots against Rust and independent Dijkstra",
+  )
+}
