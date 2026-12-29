@@ -1,0 +1,318 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/sorted_set",
+}
+----
+
+///|
+let max_u64 : UInt64 = 0xffffffffffffffffUL
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn normalize(v : Array[UInt64]) -> Array[UInt64] {
+  let out = v.copy()
+  while !out.is_empty() && out[out.length() - 1] == 0UL {
+    let _ = out.pop()
+  }
+  out
+}
+
+///|
+fn show_vec(v : Array[UInt64]) -> String {
+  let parts : Array[String] = []
+  for x in v {
+    parts.push(x.to_string())
+  }
+  let inner = parts.join(",")
+  "[\{inner}]"
+}
+
+///|
+fn get_or_zero(v : ArrayView[UInt64], i : Int32) -> UInt64 {
+  if i < v.length() {
+    v[i]
+  } else {
+    0UL
+  }
+}
+
+///|
+fn prefix_view(v : Array[UInt64], retain : Int32?) -> ArrayView[UInt64] {
+  match retain {
+    None => v[:]
+    Some(r) => {
+      let end = if r < v.length() { r } else { v.length() }
+      v[:end]
+    }
+  }
+}
+
+///|
+fn add_checked(a : ArrayView[UInt64], b : ArrayView[UInt64]) -> Array[UInt64]? {
+  let n = if a.length() > b.length() { a.length() } else { b.length() }
+  let out : Array[UInt64] = []
+  for i in 0..<n {
+    let x = get_or_zero(a, i)
+    let y = get_or_zero(b, i)
+    if x > max_u64 - y {
+      return None
+    }
+    out.push(x + y)
+  }
+  Some(out)
+}
+
+///|
+fn expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  fn next_value() -> UInt32 {
+    state = state * 1664525U + 1013904223U
+    state
+  }
+  fn vector() -> Array[UInt64] {
+    let len = (next_value() % 5U).reinterpret_as_int()
+    let v : Array[UInt64] = []
+    for _ in 0..<len {
+      v.push(((next_value() >> 8) % 7U).to_uint64())
+    }
+    v
+  }
+  let rows : Array[String] = []
+  for c in 0..<32 {
+    let a = normalize(vector())
+    let b = normalize(vector())
+    let retain1 = (next_value() % 6U).reinterpret_as_int()
+    let sa = vector()
+    if c % 8 == 0 {
+      sa.push(max_u64)
+    }
+    let sr : Int32? = if retain1 == 0 { None } else { Some(retain1 - 1) }
+    let retain2 = (next_value() % 6U).reinterpret_as_int()
+    let ta = vector()
+    let tr : Int32? = if retain2 == 0 { None } else { Some(retain2 - 1) }
+    let n = if a.length() > b.length() { a.length() } else { b.length() }
+    let mut le = true
+    let join_raw : Array[UInt64] = []
+    let meet_raw : Array[UInt64] = []
+    for i in 0..<n {
+      let x = get_or_zero(a[:], i)
+      let y = get_or_zero(b[:], i)
+      if x > y {
+        le = false
+      }
+      join_raw.push(if x > y { x } else { y })
+      meet_raw.push(if x < y { x } else { y })
+    }
+    let join = normalize(join_raw)
+    let meet = normalize(meet_raw)
+    let mut cmp = 0
+    let min_len = if a.length() < b.length() { a.length() } else { b.length() }
+    for i in 0..<min_len {
+      let c = a[i].compare(b[i])
+      if c != 0 {
+        cmp = if c > 0 { 1 } else { -1 }
+        break
+      }
+    }
+    if cmp == 0 {
+      cmp = if a.length() > b.length() {
+        1
+      } else if a.length() < b.length() {
+        -1
+      } else {
+        0
+      }
+    }
+    let output = match add_checked(prefix_view(a, sr), sa[:]) {
+      None => "N"
+      Some(adv) => show_vec(normalize(adv))
+    }
+    let retained : Int32? = match (sr, tr) {
+      (None, None) => None
+      (Some(x), None) => Some(x)
+      (None, Some(y)) => Some(y)
+      (Some(x), Some(y)) => Some(if x < y { x } else { y })
+    }
+    let composed = match add_checked(prefix_view(sa, tr), ta[:]) {
+      None => "N"
+      Some(comp) => {
+        let ret_str = match retained {
+          None => "n"
+          Some(r) => r.to_string()
+        }
+        "\{ret_str}:\{show_vec(comp)}"
+      }
+    }
+    rows.push(
+      [
+        show_vec(a),
+        show_vec(b),
+        if le {
+          "true"
+        } else {
+          "false"
+        },
+        cmp.to_string(),
+        show_vec(join),
+        show_vec(meet),
+        output,
+        composed,
+      ].join("|"),
+    )
+  }
+  rows.join("/")
+}
+
+///|
+fn iteration_expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+  let rows : Array[String] = []
+  for _ in 0..<8 {
+    for _ in 0..<3 {
+      state = state * 1664525U + 1013904223U
+      let v = ((state >> 8) % 12U).reinterpret_as_int()
+      if roots.contains(v) {
+        roots.remove(v)
+      } else {
+        roots.insert(v)
+      }
+    }
+    let mut start = 12
+    for r in roots {
+      if r < start {
+        start = r
+      }
+    }
+    let items : Array[String] = []
+    for i in start..<12 {
+      items.push("\{i},1")
+    }
+    rows.push(items.join(";"))
+  }
+  rows.join("/")
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let modes : Array[(String, Int32, (Int32) -> String)] = [
+    ("pointstamp", 128, expected),
+    ("dynamic_iteration", 64, iteration_expected),
+  ]
+  for entry in modes {
+    let (mode, count, oracle) = entry
+    let data_buf = StringBuilder()
+    for seed in 1..<=count {
+      data_buf.write_string("\{seed}\n")
+    }
+    let data = data_buf.to_string()
+    let rust = run_with_input(
+      "validation/rust/target/release/differential-reference-check",
+      [mode],
+      data,
+    )
+    let moon = run_with_input("node", ["validation/run.cjs", mode], data)
+    check(
+      rust.length() == count && moon.length() == count,
+      "\{mode}: unexpected output count",
+    )
+    for seed in 1..<=count {
+      let r = rust[seed - 1]
+      let m = moon[seed - 1]
+      let model = oracle(seed)
+      check(
+        r == m && r == model,
+        "\{mode} seed=\{seed}\nRust \{r}\nMoon \{m}\nModel \{model}",
+      )
+    }
+  }
+  println(
+    "Dynamic scopes passed: 4096 pointstamp/summary cases and 512 fixed-point epochs with runtime-selected depths against Rust and independent models",
+  )
+}

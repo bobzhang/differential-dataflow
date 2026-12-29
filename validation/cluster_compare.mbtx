@@ -1,0 +1,751 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/sorted_set",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_capture(cmd : String, args : Array[String]) -> String {
+  let res = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, stdout=Collect, stderr=Inherit, accepted_exit_code=code => {
+      code == 0
+    })
+  })
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(90_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+async fn pick_port() -> UInt16 {
+  let server = @socket.TcpServer::TcpServer(@socket.Addr::parse("127.0.0.1:0"))
+  let port = server.local_addr().port
+  server.close()
+  port
+}
+
+///|
+async fn run_peers(
+  bin : String,
+  seed : Int32,
+  peers : Int32,
+  mode~ : String = "join",
+) -> String {
+  let logical_mode = if mode.has_prefix("async_") {
+    mode[6:].to_owned()
+  } else {
+    mode
+  }
+  let epochs = match logical_mode {
+    "envelopes" => 13
+    "dynamic_iteration" => 24
+    "iteration" | "deep_iteration" | "pointstamp" => 8
+    _ => 16
+  }
+  let port = pick_port()
+  let outputs : Map[Int32, Array[String]] = Map([])
+  @async.with_task_group(group => {
+    let procs : Array[
+      (Int32, @process.Process, @async.Task[String], @async.Task[String]),
+    ] = []
+    for peer = peers - 1; peer >= 0; peer = peer - 1 {
+      let proc = @process.spawn(
+        group,
+        bin,
+        [
+          peer.to_string(),
+          port.to_string(),
+          seed.to_string(),
+          peers.to_string(),
+          mode,
+        ],
+        stdout=Collect,
+        stderr=Collect,
+        cancel_handler=@process.hard_cancel(),
+        accepted_exit_code=_ => true,
+        no_wait=true,
+      )
+      let out_t = group.spawn(no_wait=true, () => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let err_t = group.spawn(no_wait=true, () => {
+        defer proc.stderr.close()
+        proc.stderr.text.read_all()
+      })
+      procs.push((peer, proc, out_t, err_t))
+      @async.sleep(10)
+    }
+    defer (for p in procs {
+      p.1.cancel()
+    })
+    for p in procs {
+      let (peer, proc, out_t, err_t) = p
+      let (code, stdout, stderr) = @async.with_timeout(45_000, () => {
+        let c = proc.wait()
+        let o = out_t.wait()
+        let e = err_t.wait()
+        (c, o, e)
+      })
+      check(
+        code == 0,
+        "peer=\{peer} mode=\{mode} code=\{code} stdout=\{stdout} stderr=\{stderr}",
+      )
+      let parts : Array[String] = stdout
+        .trim()
+        .split("/")
+        .map(s => s.to_owned())
+        .collect()
+      check(
+        parts.length() == epochs,
+        "peer=\{peer} mode=\{mode} expected \{epochs} epochs, got \{parts.length()}: \{stdout}",
+      )
+      outputs[peer] = parts
+    }
+  })
+  let result : Array[String] = []
+  for epoch in 0..<epochs {
+    let rows : Array[Array[Int64]] = []
+    let keys : @sorted_set.SortedSet[Array[Int64]] = @sorted_set.SortedSet([])
+    for peer in 0..<peers {
+      let epoch_str = outputs.get(peer).unwrap()[epoch]
+      for raw_row in epoch_str.split(";") {
+        if raw_row.is_empty() {
+          continue
+        }
+        let nums : Array[Int64] = []
+        for tok in raw_row.split(",") {
+          nums.push(@string.parse_int64(tok))
+        }
+        let key = nums[:nums.length() - 1].to_owned()
+        check(!keys.contains(key), "key routed to multiple peers")
+        keys.insert(key)
+        rows.push(nums)
+      }
+    }
+    rows.sort_by(fn(a, b) {
+      let n = if a.length() < b.length() { a.length() } else { b.length() }
+      for i in 0..<n {
+        let c = a[i].compare(b[i])
+        if c != 0 {
+          return c
+        }
+      }
+      a.length().compare(b.length())
+    })
+    let formatted : Array[String] = []
+    for row in rows {
+      let toks : Array[String] = []
+      for n in row {
+        toks.push(n.to_string())
+      }
+      formatted.push(toks.join(","))
+    }
+    result.push(formatted.join(";"))
+  }
+  result.join("/")
+}
+
+///|
+fn independent(seed : Int32) -> String {
+  let mut random = seed.reinterpret_as_uint()
+  let states : Array[Map[(Int32, Int32), Int32]] = [Map([]), Map([])]
+  let result : Array[String] = []
+  for _ in 0..<16 {
+    for side in 0..<2 {
+      for _ in 0..<4 {
+        random = random * 1664525U + 1013904223U
+        let index = ((random >> 8) % 20U).reinterpret_as_int()
+        let key = (index / 5, index % 5)
+        let delta = (random % 5U).reinterpret_as_int() - 2
+        states[side][key] = states[side].get(key).unwrap_or(0) + delta
+      }
+    }
+    let rows : Array[(Int32, Int32, Int32, Int32)] = []
+    for kv1, a in states[0] {
+      for kv2, b in states[1] {
+        if kv1.0 == kv2.0 && a * b != 0 {
+          rows.push((kv1.0, kv1.1, kv2.1, a * b))
+        }
+      }
+    }
+    rows.sort()
+    let parts : Array[String] = []
+    for row in rows {
+      parts.push("\{row.0},\{row.1},\{row.2},\{row.3}")
+    }
+    result.push(parts.join(";"))
+  }
+  result.join("/")
+}
+
+///|
+fn reachable(seed : Int32) -> String {
+  let mut random = seed.reinterpret_as_uint()
+  let edges : Array[Array[Int32]] = []
+  for _ in 0..<6 {
+    edges.push([])
+  }
+  for _ in 0..<12 {
+    random = random * 1664525U + 1013904223U
+    let index = ((random >> 8) % 36U).reinterpret_as_int()
+    edges[index / 6].push(index % 6)
+  }
+  let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+  let results : Array[String] = []
+  for _ in 0..<8 {
+    for _ in 0..<2 {
+      random = random * 1664525U + 1013904223U
+      let key = ((random >> 8) % 6U).reinterpret_as_int()
+      if roots.contains(key) {
+        roots.remove(key)
+      } else {
+        roots.insert(key)
+      }
+    }
+    let reached : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+    let pending : Array[Int32] = []
+    for r in roots {
+      reached.insert(r)
+      pending.push(r)
+    }
+    while !pending.is_empty() {
+      let node = pending.pop().unwrap()
+      for target in edges[node] {
+        if !reached.contains(target) {
+          reached.insert(target)
+          pending.push(target)
+        }
+      }
+    }
+    let parts : Array[String] = []
+    for key in reached {
+      parts.push("\{key},1")
+    }
+    results.push(parts.join(";"))
+  }
+  results.join("/")
+}
+
+///|
+fn replay_expected(seed : Int32) -> String {
+  let mut random = seed.reinterpret_as_uint()
+  let state : @sorted_map.SortedMap[Int32, Int32] = @sorted_map.SortedMap([])
+  let result : Array[String] = []
+  for _ in 0..<16 {
+    for slot in 0..<8 {
+      random = random * 1664525U + 1013904223U
+      let key = (seed % 16 + slot) % 16
+      let mag = (random % 3U).reinterpret_as_int() + 1
+      let diff = if random % 2U == 0U { mag } else { -mag }
+      state[key] = state.get(key).unwrap_or(0) + diff
+    }
+    let parts : Array[String] = []
+    for d, r in state {
+      if r != 0 {
+        parts.push("\{d},\{r}")
+      }
+    }
+    result.push(parts.join(";"))
+  }
+  result.join("/")
+}
+
+///|
+fn cancellation_expected(seed : Int32, peers : Int32) -> String {
+  let base = seed % 1000
+  let epochs : Array[String] = []
+  for epoch in 0..<16 {
+    let parts : Array[String] = []
+    for i in 0..<=epoch {
+      parts.push("\{base + i},\{peers}")
+    }
+    epochs.push(parts.join(";"))
+  }
+  epochs.join("/")
+}
+
+///|
+fn pointstamp_iteration_expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+  let rows : Array[String] = []
+  for _ in 0..<8 {
+    for _ in 0..<3 {
+      state = state * 1664525U + 1013904223U
+      let v = ((state >> 8) % 12U).reinterpret_as_int()
+      if roots.contains(v) {
+        roots.remove(v)
+      } else {
+        roots.insert(v)
+      }
+    }
+    let mut start = 12
+    for r in roots {
+      if r < start {
+        start = r
+      }
+    }
+    let items : Array[String] = []
+    for i in start..<12 {
+      items.push("\{i},1")
+    }
+    rows.push(items.join(";"))
+  }
+  rows.join("/")
+}
+
+///|
+fn envelope_expected(seed : Int32) -> String {
+  let mut state = seed.reinterpret_as_uint()
+  let seen : Array[(Int32, Int32, Int32, Int32, Int32)] = []
+  let mut pending : Array[(Int32, Int32, Int32, Int32, Int32)] = []
+  let results : Array[String] = []
+  fn format_sorted(
+    rows : Array[(Int32, Int32, Int32, Int32, Int32)],
+  ) -> String {
+    let sorted = rows.copy()
+    sorted.sort()
+    let parts : Array[String] = []
+    for r in sorted {
+      parts.push("\{r.0},\{r.1},\{r.2},\{r.3},\{r.4}")
+    }
+    parts.join(";")
+  }
+  for epoch in 0..<12 {
+    let batch : Array[(Int32, Int32, Int32)] = []
+    for _ in 0..<6 {
+      state = state * 1664525U + 1013904223U
+      let d = ((state >> 8) % 8U).reinterpret_as_int()
+      batch.push((d, epoch + 10 + d % 3, (state % 5U).reinterpret_as_int() - 2))
+    }
+    let consolidated : @sorted_map.SortedMap[(Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    for item in batch {
+      let key = (item.0, item.1)
+      consolidated[key] = consolidated.get(key).unwrap_or(0) + item.2
+    }
+    for key, r in consolidated {
+      if r != 0 {
+        seen.push((0, epoch, key.0, key.1, r))
+      }
+    }
+    for item in batch {
+      let (d, t, r) = item
+      let t1 = if t > d % 7 * 5 { t } else { d % 7 * 5 }
+      let t2 = if t > d % 5 * 7 { t } else { d % 5 * 7 }
+      seen.push((1, epoch, d, t - 3, r))
+      seen.push((4, epoch, d, t, r))
+      seen.push((5, epoch, d, t, r))
+      seen.push((3, epoch, d + 1, t1, 2 * r))
+      seen.push((3, epoch, d + 1, t2, -r))
+      pending.push((2, epoch + 2, d, t + 5, r))
+    }
+    let next_pending : Array[(Int32, Int32, Int32, Int32, Int32)] = []
+    for row in pending {
+      if row.1 < epoch + 1 {
+        seen.push(row)
+      } else {
+        next_pending.push(row)
+      }
+    }
+    pending = next_pending
+    results.push(format_sorted(seen))
+  }
+  for row in pending {
+    seen.push(row)
+  }
+  results.push(format_sorted(seen))
+  results.join("/")
+}
+
+///|
+fn envelope_snapshot(reference : String) -> String raise {
+  let expected : Array[String] = []
+  for phase in reference.split("/") {
+    let rows : @sorted_map.SortedMap[(Int32, Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    for record in phase.split(";") {
+      if record.is_empty() {
+        continue
+      }
+      let parts : Array[Int32] = []
+      for tok in record.split(",") {
+        parts.push(@string.parse_int(tok))
+      }
+      if parts[0] == 2 {
+        let key = (parts[1], parts[2], parts[3])
+        rows[key] = rows.get(key).unwrap_or(0) + parts[4]
+      }
+    }
+    let out : Array[String] = []
+    for key, diff in rows {
+      if diff != 0 {
+        out.push("\{key.0},\{key.1},\{key.2},\{diff}")
+      }
+    }
+    expected.push(out.join(";"))
+  }
+  expected.join("/")
+}
+
+///|
+async fn run_sanitize_subset(bin : String) -> Unit {
+  let env_expected = envelope_snapshot(envelope_expected(42))
+  let ps_expected = pointstamp_iteration_expected(42)
+  let ind_expected = independent(42)
+  let reach_expected = reachable(42)
+  let replay_exp = replay_expected(42)
+  let dyn_expected = [reachable(42), reachable(43), reachable(44)].join("/")
+  for peers in [2, 3] {
+    for mode in ["envelopes", "async_envelopes"] {
+      check(
+        run_peers(bin, 42, peers, mode~) == env_expected,
+        "sanitize \{mode} peers=\{peers}",
+      )
+    }
+    for mode in ["pointstamp", "async_pointstamp"] {
+      check(
+        run_peers(bin, 42, peers, mode~) == ps_expected,
+        "sanitize \{mode} peers=\{peers}",
+      )
+    }
+    check(
+      run_peers(bin, 42, peers) == ind_expected,
+      "sanitize join peers=\{peers}",
+    )
+    check(
+      run_peers(bin, 42, peers, mode="async_join") == ind_expected,
+      "sanitize async_join peers=\{peers}",
+    )
+    let cancel_exp = cancellation_expected(42, peers)
+    check(
+      run_peers(bin, 42, peers, mode="async_cancellation") == cancel_exp,
+      "sanitize async_cancellation peers=\{peers}",
+    )
+    check(
+      run_peers(bin, 42, peers, mode="async_deep_iteration") == reach_expected,
+      "sanitize async_deep_iteration peers=\{peers}",
+    )
+    check(
+      run_peers(bin, 42, peers, mode="cancellation") == cancel_exp,
+      "sanitize cancellation peers=\{peers}",
+    )
+    check(
+      run_peers(bin, 42, peers, mode="replay") == replay_exp,
+      "sanitize replay peers=\{peers}",
+    )
+    check(
+      run_peers(bin, 42, peers, mode="dynamic_iteration") == dyn_expected,
+      "sanitize dynamic_iteration peers=\{peers}",
+    )
+    for mode in ["iteration", "deep_iteration"] {
+      check(
+        run_peers(bin, 42, peers, mode~) == reach_expected,
+        "sanitize \{mode} peers=\{peers}",
+      )
+    }
+  }
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut sanitize_bin : String? = None
+  let mut i = 1
+  while i < args.length() {
+    match args[i] {
+      "--sanitize-bin" => {
+        i += 1
+        check(i < args.length(), "missing value for --sanitize-bin")
+        sanitize_bin = Some(args[i])
+      }
+      other => fail_msg("unknown argument: \{other}")
+    }
+    i += 1
+  }
+  match sanitize_bin {
+    Some(bin) => {
+      run_sanitize_subset(bin)
+      return
+    }
+    None => ()
+  }
+  let bin = "_build/native/release/build/validation/cluster/cluster.exe"
+  let pins_text = @fs.read_text("validation/pins.json")
+  let pins : Map[String, String] = @json.from_json(@json.parse(pins_text))
+  for name, pin in pins {
+    let actual = run_capture("git", [
+      "-C",
+      ".repos/\{name}",
+      "rev-parse",
+      "HEAD",
+    ])
+    let dirty = run_capture("git", [
+      "-C",
+      ".repos/\{name}",
+      "status",
+      "--porcelain",
+    ])
+    check(actual == pin && dirty.is_empty(), "reference mismatch: \{name}")
+  }
+  run_checked("cargo", [
+    "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+  ])
+  run_checked("moon", [
+    "build", "--target", "native", "--release", "validation/cluster",
+  ])
+  let seeds : Array[Int32] = [1, 7, 42, 2147483647]
+  let seed_input_buf = StringBuilder()
+  for seed in seeds {
+    seed_input_buf.write_string("\{seed}\n")
+  }
+  let seed_input = seed_input_buf.to_string()
+
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["group_join"],
+    seed_input,
+  )
+  check(rust.length() == seeds.length(), "group_join count mismatch")
+  for peer_count in [2, 3] {
+    for idx in 0..<seeds.length() {
+      let seed = seeds[idx]
+      let expected = rust[idx]
+      let ind = independent(seed)
+      for mode in ["join", "async_join"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected && actual == ind,
+          "join mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  let iteration_rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["iteration"],
+    seed_input,
+  )
+  check(iteration_rust.length() == seeds.length(), "iteration count mismatch")
+  for peer_count in [2, 3] {
+    for idx in 0..<seeds.length() {
+      let seed = seeds[idx]
+      let expected = iteration_rust[idx]
+      let reach = reachable(seed)
+      for
+        mode in [
+          "iteration", "deep_iteration", "async_iteration", "async_deep_iteration",
+        ] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected && actual == reach,
+          "iteration mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  for peer_count in [2, 3] {
+    for seed in [1, 7, 42] {
+      let expected = [reachable(seed), reachable(seed + 1), reachable(seed + 2)].join(
+        "/",
+      )
+      for mode in ["dynamic_iteration", "async_dynamic_iteration"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected,
+          "dynamic_iteration mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  let replay_rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["group_replay"],
+    seed_input,
+  )
+  check(replay_rust.length() == seeds.length(), "group_replay count mismatch")
+  for peer_count in [2, 3] {
+    for idx in 0..<seeds.length() {
+      let seed = seeds[idx]
+      let expected = replay_rust[idx]
+      let model = replay_expected(seed)
+      for mode in ["replay", "async_replay"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected && actual == model,
+          "replay mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  for peer_count in [2, 3] {
+    for seed in seeds {
+      let expected = cancellation_expected(seed, peer_count)
+      for mode in ["cancellation", "async_cancellation"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected,
+          "cancellation mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  let dynamic_rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["dynamic_iteration"],
+    seed_input,
+  )
+  check(
+    dynamic_rust.length() == seeds.length(),
+    "dynamic_iteration count mismatch",
+  )
+  for peer_count in [2, 3] {
+    for idx in 0..<seeds.length() {
+      let seed = seeds[idx]
+      let expected = dynamic_rust[idx]
+      let model = pointstamp_iteration_expected(seed)
+      for mode in ["pointstamp", "async_pointstamp"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected && actual == model,
+          "pointstamp mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  let envelope_rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["envelopes"],
+    seed_input,
+  )
+  check(envelope_rust.length() == seeds.length(), "envelopes count mismatch")
+  for idx in 0..<seeds.length() {
+    let seed = seeds[idx]
+    let reference = envelope_rust[idx]
+    check(reference == envelope_expected(seed), "envelope oracle mismatch")
+    let expected = envelope_snapshot(reference)
+    for peer_count in [2, 3] {
+      for mode in ["envelopes", "async_envelopes"] {
+        let actual = run_peers(bin, seed, peer_count, mode~)
+        check(
+          actual == expected,
+          "envelopes mismatch seed=\{seed} peers=\{peer_count} mode=\{mode}",
+        )
+      }
+    }
+  }
+
+  let result : Map[String, Json] = {
+    "process_counts": @json.to_json([2, 3]),
+    "seeds": @json.to_json(seeds),
+    "epochs_per_seed": @json.to_json(16),
+    "oracles": @json.to_json([
+      "pinned Rust two-worker join", "independent full weighted join", "pinned Rust three-worker replay",
+      "independent replay totals",
+    ]),
+    "checks": @json.to_json([
+      "TCP startup retry", "keyed exchange", "shared arrangement joins", "global progress each epoch",
+      "closure", "nested product timestamps", "cyclic fixed points", "two nested feedback loops",
+      "root retractions", "independent BFS", "capture duplicates across peers", "progress before replay data",
+      "unanimous completed-scope reclamation", "any-peer nested dataflow cancellation with live siblings",
+      "nonblocking host polling for every distributed workload",
+    ]),
+    "message_capability_snapshots": @json.to_json(208),
+    "runtime_depth_iteration_epochs": @json.to_json(128),
+    "async_host_polling_epochs": @json.to_json(952),
+    "collective_cancellation_epochs": @json.to_json(128),
+    "distributed_replay_epochs": @json.to_json(128),
+    "dynamic_dataflow_epochs": @json.to_json(144),
+    "iteration_epochs_per_seed": @json.to_json(8),
+    "status": @json.to_json("passed"),
+  }
+  let json_val = Json::object(result)
+  @fs.write_text(
+    "validation/cluster_results.json",
+    json_val.stringify(indent=2) + "\n",
+  )
+  println(json_val.stringify())
+}

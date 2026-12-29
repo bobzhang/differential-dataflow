@@ -1,0 +1,1502 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+  "moonbitlang/core/sorted_map",
+  "moonbitlang/core/sorted_set",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+fn seed_lines(count : Int32) -> String {
+  let buf = StringBuilder()
+  for seed in 1..<=count {
+    buf.write_string("\{seed}\n")
+  }
+  buf.to_string()
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_capture(cmd : String, args : Array[String]) -> String {
+  let res = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, stdout=Collect, stderr=Inherit, accepted_exit_code=code => {
+      code == 0
+    })
+  })
+  res.stdout_text().trim().to_owned()
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+let rust_bin : String = "validation/rust/target/release/differential-reference-check"
+
+///|
+async fn run_rust(mode : String?, input : String) -> Array[String] {
+  let args = match mode {
+    Some(m) => [m]
+    None => []
+  }
+  run_with_input(rust_bin, args, input)
+}
+
+///|
+async fn run_moon(mode : String?, input : String) -> Array[String] {
+  let args = match mode {
+    Some(m) => ["validation/run.cjs", m]
+    None => ["validation/run.cjs"]
+  }
+  run_with_input("node", args, input)
+}
+
+///|
+fn main {
+  let pins_text = @fs.read_text("validation/pins.json")
+  let pins : Map[String, String] = @json.from_json(@json.parse(pins_text))
+  for name, pin in pins {
+    let rev = run_capture("git", ["-C", ".repos/\{name}", "rev-parse", "HEAD"])
+    check(rev == pin, "pin mismatch for \{name}: expected \{pin}, got \{rev}")
+    let dirty = run_capture("git", [
+      "-C",
+      ".repos/\{name}",
+      "status",
+      "--porcelain",
+    ])
+    check(dirty.is_empty(), "dirty reference repo: \{name}")
+  }
+  run_checked("cargo", [
+    "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+  ])
+  run_checked("moon", ["build", "--release", "--target", "js"])
+
+  for
+    sub in [
+      "examples_compare", "pointstamp_compare", "core_reduce_compare", "monoid_bfs_compare",
+      "envelope_compare", "diagnostics_compare", "chunks_compare", "columnar_bytes_compare",
+      "reader_frontiers_compare",
+    ] {
+    run_checked("moon", [
+      "run",
+      "--target",
+      "native",
+      "validation/\{sub}.mbtx",
+      "--",
+      "--no-build",
+    ])
+  }
+
+  // probes
+  let probe_inputs = seed_lines(64)
+  let rust_probes = run_rust(Some("probes"), probe_inputs)
+  let moon_probes = run_moon(Some("probes"), probe_inputs)
+  check(
+    rust_probes.length() == 64 && moon_probes.length() == 64,
+    "probes output count",
+  )
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let mut ta = 0
+    let mut tb = 0
+    let expected : Array[String] = []
+    for _ in 0..<12 {
+      state = state * 1664525U + 1013904223U
+      ta += ((state >> 8) % 3U).reinterpret_as_int() + 1
+      tb += ((state >> 16) % 3U).reinterpret_as_int() + 1
+      let mn = if ta < tb { ta } else { tb }
+      expected.push(mn.to_string())
+    }
+    expected.push(tb.to_string())
+    expected.push("")
+    let r = rust_probes[seed - 1]
+    let m = moon_probes[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "shared probe differs seed=\{seed}\nRust \{r}\nMoon \{m}",
+    )
+  }
+
+  // cancellation
+  let cancel_inputs = seed_lines(64)
+  let rust_cancel = run_rust(Some("cancellation"), cancel_inputs)
+  let moon_cancel = run_moon(Some("cancellation"), cancel_inputs)
+  check(
+    rust_cancel.length() == 64 && moon_cancel.length() == 64,
+    "cancellation output count",
+  )
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let mut total = 0
+    let expected : Array[String] = []
+    for _ in 0..<16 {
+      state = state * 1664525U + 1013904223U
+      let value = ((state >> 8) % 100U).reinterpret_as_int()
+      total += value
+      expected.push("\{value * 2},\{total},false,false")
+    }
+    let r = rust_cancel[seed - 1]
+    let m = moon_cancel[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "dataflow cancellation differs seed=\{seed}\nRust \{r}\nMoon \{m}",
+    )
+  }
+
+  // eager_replay
+  let eager_inputs = seed_lines(128)
+  let rust_eager = run_rust(Some("eager_replay"), eager_inputs)
+  let moon_eager = run_moon(Some("eager_replay"), eager_inputs)
+  let expected_eager = Array::make(
+    128, "1,true,false/1,false,false/1,false,true",
+  )
+  check(
+    rust_eager == moon_eager && rust_eager == expected_eager,
+    "eager_replay mismatch",
+  )
+
+  // capture_async
+  let capture_inputs = seed_lines(64)
+  let rust_capture = run_rust(Some("capture_async"), capture_inputs)
+  let moon_capture = run_moon(Some("capture_async"), capture_inputs)
+  check(
+    rust_capture.length() == 64 && moon_capture.length() == 64,
+    "capture_async count",
+  )
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let counts : @sorted_map.SortedMap[Int32, Int32] = @sorted_map.SortedMap([])
+    let expected : Array[String] = []
+    for _ in 0..<24 {
+      for _ in 0..<12 {
+        state = state * 1664525U + 1013904223U
+        let key = ((state >> 8) % 16U).reinterpret_as_int()
+        let delta = (state % 5U).reinterpret_as_int() - 2
+        counts[key] = counts.get(key).unwrap_or(0) + delta
+      }
+      let parts : Array[String] = []
+      for key, diff in counts {
+        if diff != 0 {
+          parts.push("\{key},\{diff}")
+        }
+      }
+      expected.push(parts.join(";"))
+    }
+    let r = rust_capture[seed - 1]
+    let m = moon_capture[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "async capture/replay differs seed=\{seed}",
+    )
+  }
+
+  // columnar checks
+  let columnar_specs : Array[(String, String, String, Int32)] = [
+    ("cursors", "cursors", "columnar_cursors", 128),
+    ("batches", "batches", "columnar_batches", 128),
+    ("spines", "columnar_spines", "columnar_spines", 64),
+    ("join", "join", "columnar_join", 64),
+    ("stream_reduce", "stream_reduce", "columnar_reduce", 32),
+  ]
+  for spec in columnar_specs {
+    let (mode, ref_mode, moon_mode, count) = spec
+    let data = seed_lines(count)
+    let reference = run_rust(Some(ref_mode), data)
+    let columnar = run_moon(Some(moon_mode), data)
+    check(
+      reference.length() == count && columnar.length() == count,
+      "columnar \{mode} count",
+    )
+    for seed in 1..<=count {
+      let r = reference[seed - 1]
+      let m = columnar[seed - 1]
+      check(
+        r == m,
+        "columnar \{mode} differs seed=\{seed}\nRust: \{r}\nMoon: \{m}",
+      )
+    }
+  }
+
+  // spilled checks
+  let spilled_specs : Array[(String, String, Int32)] = [
+    ("spines", "spilled_spines", 64),
+    ("cursors", "cursors", 128),
+    ("join", "join", 64),
+  ]
+  for spec in spilled_specs {
+    let (mode, ref_mode, count) = spec
+    let data = seed_lines(count)
+    let rust = run_rust(Some(ref_mode), data)
+    let moon = run_moon(Some("spilled_\{mode}"), data)
+    check(
+      rust.length() == count && moon.length() == count,
+      "spilled \{mode} count",
+    )
+    for seed in 1..<=count {
+      check(
+        rust[seed - 1] == moon[seed - 1],
+        "spilled \{mode} differs seed=\{seed}",
+      )
+    }
+  }
+
+  // cursors, trace_views, batches
+  let cursor_inputs = seed_lines(128)
+  for
+    pair in [
+      ("cursors", "batch cursor navigation differs"),
+      ("trace_views", "frontier/assigned trace views differ"),
+      ("batches", "batching and fueled merging differ"),
+    ] {
+    let (mode, err_prefix) = pair
+    let rust = run_rust(Some(mode), cursor_inputs)
+    let moon = run_moon(Some(mode), cursor_inputs)
+    check(rust.length() == 128 && moon.length() == 128, "\{mode} count")
+    for seed in 1..<=128 {
+      let r = rust[seed - 1]
+      let m = moon[seed - 1]
+      check(r == m, "\{err_prefix} seed=\{seed}\nRust: \{r}\nMoon: \{m}")
+    }
+  }
+
+  // spines
+  let spine_inputs = seed_lines(64)
+  let rust_spines = run_rust(Some("spines"), spine_inputs)
+  let moon_spines = run_moon(Some("spines"), spine_inputs)
+  check(
+    rust_spines.length() == 64 && moon_spines.length() == 64,
+    "spines count",
+  )
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let totals : @sorted_map.SortedMap[(Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    let history : Array[String] = []
+    let expected : Array[String] = []
+    for epoch in 0..<32 {
+      for _ in 0..<12 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 64U).reinterpret_as_int()
+        let key = (index / 8, index % 8)
+        let delta = (state % 5U).reinterpret_as_int() - 2
+        totals[key] = totals.get(key).unwrap_or(0) + delta
+      }
+      let parts : Array[String] = []
+      for kv, r in totals {
+        if r != 0 {
+          parts.push("\{kv.0},\{kv.1},\{r}")
+        }
+      }
+      history.push(parts.join(";"))
+      let start = if epoch >= 3 { epoch - 3 } else { 0 }
+      let window = history[start:epoch + 1].to_owned()
+      expected.push(window.join("|"))
+    }
+    let r = rust_spines[seed - 1]
+    let m = moon_spines[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "fueled spine differs seed=\{seed}",
+    )
+  }
+
+  // activators
+  let rust_act = run_rust(Some("activators"), cursor_inputs)
+  let moon_act = run_moon(Some("activators"), cursor_inputs)
+  check(
+    rust_act.length() == 128 && moon_act.length() == 128,
+    "activators count",
+  )
+  for seed in 1..<=128 {
+    let mut state = seed.reinterpret_as_uint()
+    let mut count = 0
+    let expected : Array[String] = []
+    for _ in 0..<64 {
+      state = state * 1664525U + 1013904223U
+      if (state >> 8) % 7U != 0U {
+        count += 1
+      }
+      expected.push(count.to_string())
+    }
+    let r = rust_act[seed - 1]
+    let m = moon_act[seed - 1]
+    check(
+      r == m && r == expected.join(","),
+      "operator activation differs seed=\{seed}",
+    )
+  }
+
+  // lifecycle
+  let rust_life = run_rust(Some("lifecycle"), cursor_inputs)
+  let moon_life = run_moon(Some("lifecycle"), cursor_inputs)
+  check(
+    rust_life.length() == 128 && moon_life.length() == 128,
+    "lifecycle count",
+  )
+  for seed in 1..<=128 {
+    let a = seed % 24
+    let b = seed / 3 % 24
+    let last = if a > b { a } else { b }
+    let expected : Array[String] = []
+    for i in 0..<48 {
+      let x = if i <= last { 1 } else { 0 }
+      let y = if i >= last { 1 } else { 0 }
+      expected.push("\{x},\{y}")
+    }
+    let r = rust_life[seed - 1]
+    let m = moon_life[seed - 1]
+    check(
+      r == m && r == expected.join(";"),
+      "operator lifecycle differs seed=\{seed}",
+    )
+  }
+
+  // dynamic
+  let dynamic_inputs = seed_lines(32)
+  let rust_dyn = run_rust(Some("dynamic"), dynamic_inputs)
+  let moon_dyn = run_moon(Some("dynamic"), dynamic_inputs)
+  check(rust_dyn.length() == 32 && moon_dyn.length() == 32, "dynamic count")
+  for seed in 1..<=32 {
+    let mut state = seed.reinterpret_as_uint()
+    let counts : @sorted_map.SortedMap[(Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    let expected : Array[String] = []
+    for epoch in 0..<16 {
+      for _ in 0..<6 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 16U).reinterpret_as_int()
+        let key = (index / 4, index % 4)
+        let delta = (state % 5U).reinterpret_as_int() - 2
+        counts[key] = counts.get(key).unwrap_or(0) + delta
+      }
+      let q_parts : Array[String] = []
+      for query in 0..<=epoch {
+        let rows : Array[String] = []
+        for kv, weight in counts {
+          if weight != 0 {
+            rows.push("\{kv.0},\{kv.1 + query},\{weight}")
+          }
+        }
+        q_parts.push(rows.join(";"))
+      }
+      expected.push(q_parts.join("|"))
+    }
+    let r = rust_dyn[seed - 1]
+    let m = moon_dyn[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "dynamic trace imports differ seed=\{seed}",
+    )
+  }
+
+  // default (frontiers)
+  let frontier_inputs = seed_lines(256)
+  let rust_front = run_rust(None, frontier_inputs)
+  let moon_front = run_moon(None, frontier_inputs)
+  check(
+    rust_front.length() == 256 && moon_front.length() == 256,
+    "frontiers count",
+  )
+  for seed in 1..<=256 {
+    let mut state = seed.reinterpret_as_uint()
+    let counts : Map[(Int32, Int32), Int32] = Map([])
+    let mut old : @sorted_set.SortedSet[(Int32, Int32)] = @sorted_set.SortedSet([],
+    )
+    let expected : Array[String] = []
+    let base = (seed % 5, seed / 5 % 5)
+    for _ in 0..<40 {
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let idx = ((state >> 8) % 25U).reinterpret_as_int()
+        let t = (idx / 5, idx % 5)
+        let delta = if state % 3U == 0U { -1 } else { 1 }
+        counts[t] = counts.get(t).unwrap_or(0) + delta
+      }
+      let positive : Array[(Int32, Int32)] = []
+      for t, c in counts {
+        if c > 0 {
+          positive.push(t)
+        }
+      }
+      let minimal : @sorted_set.SortedSet[(Int32, Int32)] = @sorted_set.SortedSet([],
+      )
+      for t in positive {
+        let mut dominated = false
+        for u in positive {
+          if u != t && u.0 <= t.0 && u.1 <= t.1 {
+            dominated = true
+            break
+          }
+        }
+        if !dominated {
+          minimal.insert(t)
+        }
+      }
+      let changes : Array[((Int32, Int32), Int32)] = []
+      for t in old {
+        if !minimal.contains(t) {
+          changes.push((t, -1))
+        }
+      }
+      for t in minimal {
+        if !old.contains(t) {
+          changes.push((t, 1))
+        }
+      }
+      changes.sort()
+      let (adv0, adv1) = if minimal.is_empty() {
+        base
+      } else {
+        let mut m0 = 1 << 30
+        let mut m1 = 1 << 30
+        for t in minimal {
+          let v0 = if base.0 > t.0 { base.0 } else { t.0 }
+          let v1 = if base.1 > t.1 { base.1 } else { t.1 }
+          if v0 < m0 {
+            m0 = v0
+          }
+          if v1 < m1 {
+            m1 = v1
+          }
+        }
+        (m0, m1)
+      }
+      let ch_parts : Array[String] = []
+      for c in changes {
+        ch_parts.push("\{c.0.0},\{c.0.1},\{c.1}")
+      }
+      let min_parts : Array[String] = []
+      for t in minimal {
+        min_parts.push("\{t.0},\{t.1}")
+      }
+      expected.push(
+        "\{ch_parts.join(";")}|" + min_parts.join(";") + "|\{adv0},\{adv1}",
+      )
+      old = minimal
+    }
+    let r = rust_front[seed - 1]
+    let m = moon_front[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "frontier differential failure at seed \{seed}",
+    )
+  }
+
+  // join + variants
+  let join_inputs = seed_lines(64)
+  let rust_join = run_rust(Some("join"), join_inputs)
+  let moon_join = run_moon(Some("join"), join_inputs)
+  for
+    variant in [
+      ("scope_join", "counted scope join runtime differs"),
+      ("arranged_join", "shared arranged join runtime differs"),
+      ("entered_join", "twice-entered shared indexes differ"),
+      ("assigned_join", "data-dependent entered shared indexes differ"),
+      ("fueled_join", "shared fueled indexes differ"),
+    ] {
+    let out = run_moon(Some(variant.0), join_inputs)
+    check(out == moon_join, variant.1)
+  }
+  check(rust_join.length() == 64 && moon_join.length() == 64, "join count")
+  let join_cases : Map[Int32, String] = Map([])
+  for seed in 1..<=64 {
+    join_cases[seed] = moon_join[seed - 1]
+    let mut state = seed.reinterpret_as_uint()
+    let sides : Array[FixedArray[Int32]] = [
+      FixedArray::make(20, 0),
+      FixedArray::make(20, 0),
+    ]
+    let expected : Array[String] = []
+    for _ in 0..<16 {
+      for side in 0..<2 {
+        for _ in 0..<4 {
+          state = state * 1664525U + 1013904223U
+          let idx = ((state >> 8) % 20U).reinterpret_as_int()
+          sides[side][idx] += (state % 5U).reinterpret_as_int() - 2
+        }
+      }
+      let values : Array[String] = []
+      for k in 0..<4 {
+        for v in 0..<5 {
+          for w in 0..<5 {
+            let count = sides[0][k * 5 + v] * sides[1][k * 5 + w]
+            if count != 0 {
+              values.push("\{k},\{v},\{w},\{count}")
+            }
+          }
+        }
+      }
+      expected.push(values.join(";"))
+    }
+    let r = rust_join[seed - 1]
+    let m = moon_join[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "weighted join differential failure at seed \{seed}",
+    )
+  }
+
+  // reduce + scope_reduce
+  let reduce_inputs = seed_lines(128)
+  let rust_reduce = run_rust(Some("reduce"), reduce_inputs)
+  let moon_reduce = run_moon(Some("reduce"), reduce_inputs)
+  let scope_reduce = run_moon(Some("scope_reduce"), reduce_inputs)
+  check(scope_reduce == moon_reduce, "counted scope reduction runtime differs")
+  check(
+    rust_reduce.length() == 128 && moon_reduce.length() == 128,
+    "reduce count",
+  )
+  for seed in 1..<=128 {
+    let r = rust_reduce[seed - 1]
+    let m = moon_reduce[seed - 1]
+    check(
+      r == m,
+      "partial-order reduction differential failure at seed \{seed}\nRust: \{r}\nMoon: \{m}",
+    )
+    let mut state = seed.reinterpret_as_uint()
+    let updates : Array[(Int32, Int32, Int32, Int32, Int32)] = []
+    for _ in 0..<32 {
+      state = state * 1664525U + 1013904223U
+      let idx = ((state >> 8) % 375U).reinterpret_as_int()
+      updates.push(
+        (
+          idx / 125,
+          idx % 5,
+          idx / 25 % 5,
+          idx / 5 % 5,
+          (state % 5U).reinterpret_as_int() - 2,
+        ),
+      )
+    }
+    let actual : Array[(Int32, Int32, Int32, Int32, Int32, Int32)] = []
+    for row in m.split(";") {
+      if row.is_empty() {
+        continue
+      }
+      let p : Array[Int32] = []
+      for tok in row.split(",") {
+        p.push(@string.parse_int(tok))
+      }
+      actual.push((p[0], p[1], p[2], p[3], p[4], p[5]))
+    }
+    for x in 0..<5 {
+      for y in 0..<5 {
+        let expected : @sorted_map.SortedMap[(Int32, Int32, Int32), Int32] = @sorted_map.SortedMap([],
+        )
+        for k in 0..<3 {
+          let mut total = 0
+          let mut min_nz = 10
+          for v in 0..<5 {
+            let mut sum_v = 0
+            for u in updates {
+              if u.0 == k && u.1 == v && u.2 <= x && u.3 <= y {
+                sum_v += u.4
+              }
+            }
+            total += sum_v
+            if sum_v != 0 && v < min_nz {
+              min_nz = v
+            }
+          }
+          if total != 0 {
+            expected[(0, k, 0)] = 1
+            expected[(1, k, total)] = 1
+          }
+          if min_nz < 10 {
+            expected[(2, k, min_nz)] = 1
+          }
+        }
+        let raw_snap : @sorted_map.SortedMap[(Int32, Int32, Int32), Int32] = @sorted_map.SortedMap([],
+        )
+        for row in actual {
+          if row.3 <= x && row.4 <= y {
+            let key = (row.0, row.1, row.2)
+            raw_snap[key] = raw_snap.get(key).unwrap_or(0) + row.5
+          }
+        }
+        let snapshot : @sorted_map.SortedMap[(Int32, Int32, Int32), Int32] = @sorted_map.SortedMap([],
+        )
+        for key, d in raw_snap {
+          if d != 0 {
+            snapshot[key] = d
+          }
+        }
+        check(
+          snapshot.to_array() == expected.to_array(),
+          "reduction snapshot failure seed=\{seed} time=(\{x}, \{y})",
+        )
+      }
+    }
+  }
+
+  // feedback + signed_feedback
+  let feedback_inputs = seed_lines(64)
+  let rust_fb = run_rust(Some("feedback"), feedback_inputs)
+  let moon_fb = run_moon(Some("feedback"), feedback_inputs)
+  check(rust_fb.length() == 64 && moon_fb.length() == 64, "feedback count")
+  let signed_rust = run_rust(Some("signed_feedback"), feedback_inputs)
+  let signed_moon = run_moon(Some("signed_feedback"), feedback_inputs)
+  check(
+    signed_rust == signed_moon && signed_rust == rust_fb,
+    "signed summary feedback differs",
+  )
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let observed : @sorted_map.SortedMap[(Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    let expected : Array[String] = []
+    for epoch in 0..<4 {
+      for _ in 0..<8 {
+        state = state * 1664525U + 1013904223U
+        let start = ((state >> 8) % 8U).reinterpret_as_int()
+        let delta = (state % 5U).reinterpret_as_int() - 2
+        for d in start..<12 {
+          let key = (d, epoch * 64 + (d - start) * (seed % 3 + 1))
+          observed[key] = observed.get(key).unwrap_or(0) + delta
+        }
+      }
+      let parts : Array[String] = []
+      for dt, r in observed {
+        if r != 0 {
+          parts.push("\{dt.0},\{dt.1},\{r}")
+        }
+      }
+      expected.push(parts.join(";"))
+    }
+    let r = rust_fb[seed - 1]
+    let m = moon_fb[seed - 1]
+    check(r == m && r == expected.join("/"), "feedback failure seed=\{seed}")
+  }
+
+  // iteration
+  let iteration_inputs = seed_lines(32)
+  let rust_iter = run_rust(Some("iteration"), iteration_inputs)
+  let moon_iter = run_moon(Some("iteration"), iteration_inputs)
+  check(rust_iter.length() == 32 && moon_iter.length() == 32, "iteration count")
+  for seed in 1..<=32 {
+    let mut state = seed.reinterpret_as_uint()
+    let edges : Array[Array[Int32]] = []
+    for _ in 0..<6 {
+      edges.push([])
+    }
+    for _ in 0..<12 {
+      state = state * 1664525U + 1013904223U
+      let idx = ((state >> 8) % 36U).reinterpret_as_int()
+      edges[idx / 6].push(idx % 6)
+    }
+    let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+    let expected : Array[String] = []
+    for _ in 0..<8 {
+      for _ in 0..<2 {
+        state = state * 1664525U + 1013904223U
+        let v = ((state >> 8) % 6U).reinterpret_as_int()
+        if roots.contains(v) {
+          roots.remove(v)
+        } else {
+          roots.insert(v)
+        }
+      }
+      let reachable : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+      let todo : Array[Int32] = []
+      for root in roots {
+        reachable.insert(root)
+        todo.push(root)
+      }
+      while !todo.is_empty() {
+        let node = todo.pop().unwrap()
+        for target in edges[node] {
+          if !reachable.contains(target) {
+            reachable.insert(target)
+            todo.push(target)
+          }
+        }
+      }
+      let parts : Array[String] = []
+      for d in reachable {
+        parts.push("\{d},1")
+      }
+      expected.push(parts.join(";"))
+    }
+    let r = rust_iter[seed - 1]
+    let m = moon_iter[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "nested iteration failure seed=\{seed}",
+    )
+  }
+
+  // arrangement
+  let arrangement_inputs = seed_lines(64)
+  let rust_arr = run_rust(Some("arrangement"), arrangement_inputs)
+  let moon_arr = run_moon(Some("arrangement"), arrangement_inputs)
+  check(rust_arr.length() == 64 && moon_arr.length() == 64, "arrangement count")
+  for seed in 1..<=64 {
+    let mut state = seed.reinterpret_as_uint()
+    let snapshots : Array[String] = []
+    let counts : FixedArray[Int32] = FixedArray::make(12, 0)
+    let expected : Array[String] = []
+    for epoch in 0..<16 {
+      for _ in 0..<6 {
+        state = state * 1664525U + 1013904223U
+        let idx = ((state >> 8) % 12U).reinterpret_as_int()
+        counts[idx] += (state % 5U).reinterpret_as_int() - 2
+      }
+      let parts : Array[String] = []
+      for idx in 0..<12 {
+        if counts[idx] != 0 {
+          parts.push("\{idx / 4},\{idx % 4},\{counts[idx]}")
+        }
+      }
+      snapshots.push(parts.join(";"))
+      expected.push(snapshots[epoch / 4 * 4] + "|" + snapshots[epoch])
+    }
+    let r = rust_arr[seed - 1]
+    let m = moon_arr[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "arrangement reader failure seed=\{seed}",
+    )
+  }
+
+  // upsert
+  let upsert_inputs = seed_lines(128)
+  let rust_up = run_rust(Some("upsert"), upsert_inputs)
+  let moon_up = run_moon(Some("upsert"), upsert_inputs)
+  check(rust_up.length() == 128 && moon_up.length() == 128, "upsert count")
+  for seed in 1..<=128 {
+    let mut state = seed.reinterpret_as_uint()
+    let latest : Map[(Int32, Int32), Int32] = Map([])
+    for _ in 0..<64 {
+      state = state * 1664525U + 1013904223U
+      let idx = ((state >> 8) % 256U).reinterpret_as_int()
+      let key = (idx / 64, idx / 8 % 8)
+      let value = if state % 4U == 0U { -1 } else { idx % 8 }
+      let prev = latest.get(key).unwrap_or(-1)
+      latest[key] = if value > prev { value } else { prev }
+    }
+    let ordered : Array[(Int32, Int32, Int32)] = []
+    for kt, v in latest {
+      ordered.push((kt.1, kt.0, v))
+    }
+    ordered.sort()
+    let previous : Map[Int32, Int32] = Map([])
+    let changes : @sorted_map.SortedMap[(Int32, Int32, Int32), Int32] = @sorted_map.SortedMap([],
+    )
+    for row in ordered {
+      let (t, k, v) = row
+      let old = previous.get(k).unwrap_or(-1)
+      if old != v {
+        if old != -1 {
+          changes[(k, old, t)] = changes.get((k, old, t)).unwrap_or(0) - 1
+        }
+        if v != -1 {
+          changes[(k, v, t)] = changes.get((k, v, t)).unwrap_or(0) + 1
+        }
+        previous[k] = v
+      }
+    }
+    let parts : Array[String] = []
+    for kvt, r in changes {
+      if r != 0 {
+        parts.push("\{kvt.0},\{kvt.1},\{kvt.2},\{r}")
+      }
+    }
+    let expected = parts.join(";")
+    let r = rust_up[seed - 1]
+    let m = moon_up[seed - 1]
+    check(r == m && r == expected, "upsert failure seed=\{seed}")
+  }
+
+  // replay
+  let replay_inputs = seed_lines(256)
+  let rust_rep = run_rust(Some("replay"), replay_inputs)
+  let moon_rep = run_moon(Some("replay"), replay_inputs)
+  check(rust_rep.length() == 256 && moon_rep.length() == 256, "replay count")
+  for seed in 1..<=256 {
+    let r = rust_rep[seed - 1]
+    let m = moon_rep[seed - 1]
+    check(r == m, "capture replay progress failure seed=\{seed}")
+    let mut state = seed.reinterpret_as_uint()
+    let expected : Array[(Int32, Int32, Int32)] = []
+    for epoch in 0..<8 {
+      state = state * 1664525U + 1013904223U
+      let data = ((state >> 8) % 11U).reinterpret_as_int()
+      let diff = (state % 3U).reinterpret_as_int() + 1
+      expected.push((data, epoch, diff))
+      expected.push((data + 20, epoch, -diff))
+    }
+    let observed : Array[(Int32, Int32, Int32)] = []
+    let mut frontier : Int32? = Some(0)
+    for batch in m.split("/") {
+      let halves : Array[StringView] = batch.split("|").collect()
+      check(halves.length() == 2, "replay batch format")
+      let updates_s = halves[0]
+      let progress_s = halves[1]
+      for rec in updates_s.split(";") {
+        if rec.is_empty() {
+          continue
+        }
+        let p : Array[Int32] = []
+        for tok in rec.split(",") {
+          p.push(@string.parse_int(tok))
+        }
+        observed.push((p[0], p[1], p[2]))
+      }
+      let next_frontier : Int32? = if progress_s.is_empty() {
+        None
+      } else {
+        Some(@string.parse_int(progress_s))
+      }
+      match (frontier, next_frontier) {
+        (Some(f), Some(nf)) => check(nf > f, "replay frontier did not advance")
+        (Some(_), None) => ()
+        (None, _) => fail_msg("replay frontier after inf")
+      }
+      frontier = next_frontier
+    }
+    observed.sort()
+    expected.sort()
+    check(
+      frontier is None && observed == expected,
+      "capture replay records failure seed=\{seed}",
+    )
+  }
+
+  // group_join
+  let group_join_inputs = seed_lines(32)
+  let rust_gj = run_rust(Some("group_join"), group_join_inputs)
+  let moon_gj = run_moon(Some("group_join"), group_join_inputs)
+  check(rust_gj.length() == 32 && moon_gj.length() == 32, "group_join count")
+  for seed in 1..<=32 {
+    let r = rust_gj[seed - 1]
+    let m = moon_gj[seed - 1]
+    let jc = join_cases.get(seed).unwrap()
+    check(r == m && r == jc, "two-worker join failure seed=\{seed}")
+  }
+
+  // stream_reduce + variants
+  let sr_inputs = seed_lines(32)
+  let rust_sr = run_rust(Some("stream_reduce"), sr_inputs)
+  let moon_sr = run_moon(Some("stream_reduce"), sr_inputs)
+  check(rust_sr.length() == 32 && moon_sr.length() == 32, "stream_reduce count")
+  for seed in 1..<=32 {
+    check(
+      rust_sr[seed - 1] == moon_sr[seed - 1],
+      "streamed incomparable reduction failure seed=\{seed}",
+    )
+  }
+  check(
+    run_moon(Some("arranged_reduce"), sr_inputs) == moon_sr,
+    "shared arranged reduction differs",
+  )
+  check(
+    run_moon(Some("external_reduce"), sr_inputs) == rust_sr,
+    "external trace nested reduction differs",
+  )
+  check(
+    run_moon(Some("entered_reduce"), sr_inputs) == moon_sr,
+    "entered incomparable reduction differs",
+  )
+
+  // numeric
+  let num_inputs = seed_lines(32)
+  let rust_num = run_rust(Some("numeric"), num_inputs)
+  let moon_num = run_moon(Some("numeric"), num_inputs)
+  check(rust_num.length() == 32 && moon_num.length() == 32, "numeric count")
+  for seed in 1..<=32 {
+    check(
+      rust_num[seed - 1] == moon_num[seed - 1],
+      "wide arithmetic or duration failure seed=\{seed}",
+    )
+  }
+
+  // graphs
+  let graph_inputs = seed_lines(16)
+  let rust_gr = run_rust(Some("graphs"), graph_inputs)
+  let moon_gr = run_moon(Some("graphs"), graph_inputs)
+  check(rust_gr.length() == 16 && moon_gr.length() == 16, "graphs count")
+  for seed in 1..<=16 {
+    let mut state = seed.reinterpret_as_uint()
+    let weights : FixedArray[Int32] = FixedArray::make(25, 0)
+    let roots : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+    let expected : Array[String] = []
+    for _ in 0..<12 {
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 25U).reinterpret_as_int()
+        weights[index] = if weights[index] == 0 {
+          (state % 2U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      state = state * 1664525U + 1013904223U
+      let rv = ((state >> 8) % 5U).reinterpret_as_int()
+      if roots.contains(rv) {
+        roots.remove(rv)
+      } else {
+        roots.insert(rv)
+      }
+      let reach : Array[FixedArray[Bool]] = []
+      for a in 0..<5 {
+        let row = FixedArray::make(5, false)
+        for b in 0..<5 {
+          row[b] = a == b || weights[a * 5 + b] != 0
+        }
+        reach.push(row)
+      }
+      for via in 0..<5 {
+        for a in 0..<5 {
+          for b in 0..<5 {
+            if reach[a][via] && reach[via][b] {
+              reach[a][b] = true
+            }
+          }
+        }
+      }
+      let distances : Map[Int32, Int32] = Map([])
+      let queue : Array[Int32] = []
+      for root in roots {
+        distances[root] = 0
+        queue.push(root)
+      }
+      let mut q_idx = 0
+      while q_idx < queue.length() {
+        let source = queue[q_idx]
+        q_idx += 1
+        let d_src = distances.get(source).unwrap()
+        for target in 0..<5 {
+          if weights[source * 5 + target] != 0 && distances.get(target) is None {
+            distances[target] = d_src + 1
+            queue.push(target)
+          }
+        }
+      }
+      let rows : Array[(Int32, Int32, Int32, Int32)] = []
+      for node, distance in distances {
+        rows.push((0, node, distance, 1))
+      }
+      for node in 0..<5 {
+        let mut min_label = 10
+        for root in roots {
+          if reach[root][node] && root < min_label {
+            min_label = root
+          }
+        }
+        if min_label < 10 {
+          rows.push((1, node, min_label, 1))
+          rows.push((3, node, min_label, 1))
+        }
+      }
+      for a in 0..<5 {
+        for b in 0..<5 {
+          let w = weights[a * 5 + b]
+          if w != 0 && reach[b][a] {
+            rows.push((2, a, b, w))
+            rows.push((4, a, b, w))
+          }
+        }
+      }
+      rows.sort()
+      let parts : Array[String] = []
+      for row in rows {
+        parts.push("\{row.0},\{row.1},\{row.2},\{row.3}")
+      }
+      expected.push(parts.join(";"))
+    }
+    let exp_str = expected.join("/")
+    let r = rust_gr[seed - 1]
+    let m = moon_gr[seed - 1]
+    check(
+      r == m && r == exp_str,
+      "graph differential failure seed=\{seed}\nRust: \{r}\nMoon: \{m}\nOracle: \{exp_str}",
+    )
+  }
+
+  // prefix
+  let prefix_inputs = seed_lines(16)
+  let rust_pre = run_rust(Some("prefix"), prefix_inputs)
+  let moon_pre = run_moon(Some("prefix"), prefix_inputs)
+  check(rust_pre.length() == 16 && moon_pre.length() == 16, "prefix count")
+  let positions : Array[UInt64] = [
+    0UL,
+    1UL,
+    3UL,
+    7UL,
+    10UL,
+    31UL,
+    1UL << 32,
+    1UL << 63,
+  ]
+  let targets : Array[UInt64] = [
+    0UL,
+    1UL,
+    2UL,
+    4UL,
+    8UL,
+    32UL,
+    1UL << 63,
+    0xffffffffffffffffUL,
+  ]
+  for seed in 1..<=16 {
+    let mut state = seed.reinterpret_as_uint()
+    let values : FixedArray[Int32] = FixedArray::make(16, 0)
+    let requests : FixedArray[Int32] = FixedArray::make(16, 0)
+    let expected : Array[String] = []
+    for _ in 0..<12 {
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 16U).reinterpret_as_int()
+        values[index] = if values[index] == 0 {
+          (state % 9U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 16U).reinterpret_as_int()
+        requests[index] = if requests[index] == 0 {
+          (state % 2U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      let rows : Array[(Int32, UInt64, Int32, Int32, Int32)] = []
+      for op in 0..<2 {
+        let locations = if op == 0 { targets } else { positions }
+        for index in 0..<16 {
+          let weight = if op == 0 {
+            requests[index]
+          } else if values[index] != 0 {
+            1
+          } else {
+            0
+          }
+          if weight != 0 {
+            let key = index / 8
+            let position = locations[index % 8]
+            let mut total = 0
+            for i in 0..<8 {
+              if positions[i] < position {
+                total += values[key * 8 + i]
+              }
+            }
+            rows.push((op, position, key, total, weight))
+          }
+        }
+      }
+      rows.sort()
+      let parts : Array[String] = []
+      for row in rows {
+        parts.push("\{row.0},\{row.1},\{row.2},\{row.3},\{row.4}")
+      }
+      expected.push(parts.join(";"))
+    }
+    let r = rust_pre[seed - 1]
+    let m = moon_pre[seed - 1]
+    check(
+      r == m && r == expected.join("/"),
+      "prefix differential failure seed=\{seed}",
+    )
+  }
+
+  // identifiers
+  let id_inputs = seed_lines(32)
+  let rust_id = run_rust(Some("identifiers"), id_inputs)
+  let moon_id = run_moon(Some("identifiers"), id_inputs)
+  check(rust_id.length() == 32 && moon_id.length() == 32, "identifiers count")
+  for seed in 1..<=32 {
+    let r = rust_id[seed - 1]
+    let m = moon_id[seed - 1]
+    check(
+      r == m,
+      "identifier or FNV encoding failure seed=\{seed}\nRust: \{r}\nMoon: \{m}",
+    )
+    let split_hash : Array[StringView] = m.split("#").collect()
+    check(split_hash.length() == 2, "identifiers missing #")
+    let snapshots : Array[StringView] = split_hash[0].split("/").collect()
+    check(snapshots.length() == 12, "identifiers expected 12 snapshots")
+    let mut state = seed.reinterpret_as_uint()
+    let weights : FixedArray[Int32] = FixedArray::make(12, 0)
+    for snapshot in snapshots {
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 12U).reinterpret_as_int()
+        weights[index] = if weights[index] == 0 {
+          (state % 3U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      let rows : Array[(Int32, Int32, UInt64, Int32)] = []
+      for row in snapshot.split(";") {
+        if row.is_empty() {
+          continue
+        }
+        let toks : Array[StringView] = row.split(",").collect()
+        rows.push(
+          (
+            @string.parse_int(toks[0]),
+            @string.parse_int(toks[1]),
+            @string.parse_uint64(toks[2]),
+            @string.parse_int(toks[3]),
+          ),
+        )
+      }
+      let exp_dw : Array[(Int32, Int32)] = []
+      for data in 0..<12 {
+        if weights[data] != 0 {
+          exp_dw.push((data, weights[data]))
+        }
+      }
+      for op in [0, 1] {
+        let actual_ids : @sorted_set.SortedSet[UInt64] = @sorted_set.SortedSet([])
+        let actual_dw : Array[(Int32, Int32)] = []
+        let mut actual_count = 0
+        for row in rows {
+          if row.0 == op {
+            actual_count += 1
+            actual_ids.insert(row.2)
+            actual_dw.push((row.1, row.3))
+            if op == 0 {
+              let mut h = 0xcbf29ce484222325UL
+              for _ in 0..<4 {
+                h = (h ^ 0UL) * 0x100000001b3UL
+              }
+              let u = row.1.reinterpret_as_uint()
+              for shift in [0, 8, 16, 24] {
+                let byte = ((u >> shift) & 0xffU).to_uint64()
+                h = (h ^ byte) * 0x100000001b3UL
+              }
+              check(row.2 == h, "default identifier encoding differs")
+            }
+          }
+        }
+        check(
+          actual_ids.length() == actual_count,
+          "identifier collision remains",
+        )
+        actual_dw.sort()
+        check(actual_dw == exp_dw, "identifier data/weights differ")
+      }
+    }
+  }
+
+  // search
+  let search_inputs = seed_lines(16)
+  let rust_search_lines = run_rust(Some("search"), search_inputs)
+  let rust_search : Array[String] = []
+  for line in rust_search_lines {
+    if line.has_prefix("GRAPH_SEARCH|") {
+      rust_search.push(line)
+    }
+  }
+  let moon_search = run_moon(Some("search"), search_inputs)
+  check(
+    rust_search.length() == 16 && moon_search.length() == 16,
+    "search count",
+  )
+  for seed in 1..<=16 {
+    let mut state = seed.reinterpret_as_uint()
+    let weights : FixedArray[Int32] = FixedArray::make(25, 0)
+    let requests : FixedArray[Int32] = FixedArray::make(25, 0)
+    let values : FixedArray[Int32] = [1, 2, 3, 4, 5]
+    let expected : Array[String] = []
+    for _ in 0..<12 {
+      for _ in 0..<3 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 25U).reinterpret_as_int()
+        weights[index] = if weights[index] == 0 {
+          (state % 2U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      for _ in 0..<2 {
+        state = state * 1664525U + 1013904223U
+        let index = ((state >> 8) % 25U).reinterpret_as_int()
+        requests[index] = if requests[index] == 0 {
+          (state % 2U).reinterpret_as_int() + 1
+        } else {
+          0
+        }
+      }
+      state = state * 1664525U + 1013904223U
+      values[((state >> 8) % 5U).reinterpret_as_int()] = (state % 9U).reinterpret_as_int() +
+        1
+      let rows : Array[(Int32, Int32, Int32, Int32, Int32)] = []
+      for source in 0..<5 {
+        let distances : Map[Int32, Int32] = Map([(source, 0)])
+        let queue : Array[Int32] = [source]
+        let mut q_idx = 0
+        while q_idx < queue.length() {
+          let node = queue[q_idx]
+          q_idx += 1
+          let d_node = distances.get(node).unwrap()
+          for target in 0..<5 {
+            if weights[node * 5 + target] != 0 && distances.get(target) is None {
+              distances[target] = d_node + 1
+              queue.push(target)
+            }
+          }
+        }
+        for target, distance in distances {
+          let weight = requests[source * 5 + target]
+          if weight != 0 {
+            rows.push((0, source, target, distance, weight))
+          }
+        }
+      }
+      let updated : Map[Int32, Int32] = Map([])
+      for node in 0..<5 {
+        let mut has_msg = false
+        let mut sum_msg = 0
+        for source in 0..<5 {
+          if source != node && weights[source * 5 + node] != 0 {
+            let w = weights[source * 5 + node]
+            if source > node {
+              has_msg = true
+              sum_msg += values[source] * w
+            } else {
+              match updated.get(source) {
+                Some(u) => {
+                  has_msg = true
+                  sum_msg += u * w
+                }
+                None => ()
+              }
+            }
+          }
+        }
+        if has_msg {
+          let val = 1 + sum_msg
+          updated[node] = val
+          rows.push((1, node, 0, val, 1))
+        }
+      }
+      rows.sort()
+      let parts : Array[String] = []
+      for row in rows {
+        parts.push("\{row.0},\{row.1},\{row.2},\{row.3},\{row.4}")
+      }
+      expected.push(parts.join(";"))
+    }
+    let exp_str = "GRAPH_SEARCH|" + expected.join("/")
+    let r = rust_search[seed - 1]
+    let m = moon_search[seed - 1]
+    check(
+      r == m && r == exp_str,
+      "graph search differential failure seed=\{seed}\nRust: \{r}\nMoon: \{m}\nOracle: \{exp_str}",
+    )
+  }
+
+  let summary : Map[String, Json] = {
+    "references": @json.to_json(pins),
+    "columnar_checks": @json.to_json([
+      "16384 cursor steps", "1024 partial-order batch epochs", "2048 fueled spine epochs",
+      "1024 nested join epochs", "768 partial-order reduction epochs",
+    ]),
+    "activation_rounds": @json.to_json(128 * 64),
+    "spill_checks": @json.to_json([
+      "2048 upstream spilled spine epochs", "16384 paged cursor steps", "1024 nested paged join epochs",
+    ]),
+    "eager_source_replay_cases": @json.to_json(128),
+    "async_capture_replay_epochs": @json.to_json(64 * 24),
+    "dynamic_dataflows": @json.to_json(32 * 16),
+    "dynamic_import_snapshots": @json.to_json(32 * 136),
+    "operator_lifecycle_rounds": @json.to_json(128 * 48),
+    "activation_checks": @json.to_json([
+      "coalesced external wakeups", "zero-delay timers", "independent scheduling model",
+    ]),
+    "spine_epochs": @json.to_json(64 * 32),
+    "spine_checks": @json.to_json([
+      "incremental merge exertion", "shared fueled nested joins and graph loops",
+      "reader compaction", "retained historical snapshots", "independent prefix-sum model",
+    ]),
+    "batch_epochs": @json.to_json(128 * 8),
+    "batch_checks": @json.to_json([
+      "partial-order sealing", "post-consolidation retained frontiers", "ordered builders",
+      "fueled compacting merges",
+    ]),
+    "trace_view_seeds": @json.to_json(128),
+    "trace_view_checks": @json.to_json([
+      "frontier advancement and suppression", "data-dependent timestamp entry", "unchanged batch metadata and key navigation",
+      "1024 entered-at join epochs",
+    ]),
+    "cursor_steps": @json.to_json(128 * 128),
+    "cursor_checks": @json.to_json([
+      "merged batch navigation", "seeks and rewinds", "per-batch time enumeration",
+    ]),
+    "frontier_seeds": @json.to_json(256),
+    "frontier_rounds_per_seed": @json.to_json(40),
+    "frontier_checks": @json.to_json([
+      "membership changes", "minimal positive timestamps", "lattice advance_by",
+    ]),
+    "join_seeds": @json.to_json(64),
+    "join_epochs_per_seed": @json.to_json(16),
+    "oracles": @json.to_json([
+      "independent positive-count partial-order model", "full weighted join recomputation each epoch",
+    ]),
+    "runtimes": @json.to_json([
+      "acyclic forwarding", "counted pointstamp scopes", "coordinated worker groups",
+      "shared arranged joins", "twice-entered shared joins",
+    ]),
+    "reduce_seeds": @json.to_json(128),
+    "reduce_queries_per_seed": @json.to_json(25),
+    "reduce_checks": @json.to_json([
+      "distinct", "count", "group minimum", "exact product-timestamp corrections",
+      "independent grid snapshots",
+    ]),
+    "stream_reduce_seeds": @json.to_json(32),
+    "stream_reduce_epochs_per_seed": @json.to_json(24),
+    "stream_reduce_checks": @json.to_json([
+      "incomparable capability frontiers", "exact incremental corrections", "arbitrary-frontier compaction",
+      "shared arranged reduction", "entered shared reduction",
+    ]),
+    "feedback_seeds": @json.to_json(64),
+    "feedback_epochs_per_seed": @json.to_json(4),
+    "signed_feedback_epochs": @json.to_json(64 * 4),
+    "iteration_seeds": @json.to_json(32),
+    "iteration_epochs_per_seed": @json.to_json(8),
+    "iteration_checks": @json.to_json([
+      "nested fixed points", "root insertions and retractions", "cyclic graph BFS oracle",
+    ]),
+    "arrangement_seeds": @json.to_json(64),
+    "arrangement_epochs_per_seed": @json.to_json(16),
+    "arrangement_checks": @json.to_json([
+      "independent readers", "logical and physical compaction", "past and current snapshots",
+    ]),
+    "upsert_seeds": @json.to_json(128),
+    "upsert_records_per_seed": @json.to_json(64),
+    "upsert_checks": @json.to_json([
+      "out-of-order times", "greatest-value tie breaking", "deletion and repeated values",
+    ]),
+    "replay_seeds": @json.to_json(256),
+    "replay_checks": @json.to_json([
+      "reordered duplicated messages", "exact progress transitions", "complete unique updates",
+    ]),
+    "group_join_seeds": @json.to_json(32),
+    "group_join_epochs_per_seed": @json.to_json(16),
+    "group_join_peers": @json.to_json(2),
+    "numeric_cases": @json.to_json(32 * 64),
+    "numeric_checks": @json.to_json([
+      "signed and unsigned 128-bit wrapping arithmetic", "checked overflow", "duration nanosecond carry",
+    ]),
+    "graph_seeds": @json.to_json(16),
+    "graph_epochs_per_seed": @json.to_json(12),
+    "graph_checks": @json.to_json([
+      "shortest distances", "minimum reachable labels", "SCC edge multiplicities",
+      "scheduled labels", "edge and root retractions", "independent BFS and transitive closure",
+    ]),
+    "prefix_seeds": @json.to_json(16),
+    "prefix_epochs_per_seed": @json.to_json(12),
+    "prefix_checks": @json.to_json([
+      "exclusive prefixes", "sparse 64-bit positions", "multiple keys", "data and query retractions",
+      "query multiplicities", "independent summation",
+    ]),
+    "identifier_seeds": @json.to_json(32),
+    "identifier_epochs_per_seed": @json.to_json(12),
+    "identifier_checks": @json.to_json([
+      "FNV byte encodings", "forced collisions", "weighted records", "winner deletions",
+      "independent uniqueness and hash verification",
+    ]),
+    "search_seeds": @json.to_json(16),
+    "search_epochs_per_seed": @json.to_json(12),
+    "search_checks": @json.to_json([
+      "shared forward and reversed indexes", "bidirectional shortest paths", "goal multiplicities",
+      "sequential neighbor updates", "edge and goal retractions", "independent BFS and ordered node evaluation",
+    ]),
+    "cancelled_nested_dataflows": @json.to_json(1024),
+    "example_epochs": @json.to_json(384),
+    "reader_compaction_request_rounds": @json.to_json(2048),
+    "rust_columnar_binary_fixtures": @json.to_json(256),
+    "columnar_chunk_snapshots": @json.to_json(11264),
+    "diagnostic_accounting_snapshots": @json.to_json(1600),
+    "shared_probe_progress_snapshots": @json.to_json(896),
+    "external_trace_reduction_epochs": @json.to_json(768),
+    "message_capability_operator_snapshots": @json.to_json(2496),
+    "min_plus_graph_epochs": @json.to_json(1024),
+    "core_reduce_partial_order_epochs": @json.to_json(2304),
+    "core_reduce_presence_snapshots": @json.to_json(3200),
+    "pointstamp_summary_cases": @json.to_json(4096),
+    "runtime_depth_iteration_epochs": @json.to_json(512),
+    "example_checks": @json.to_json([
+      "integer PageRank with 1-5 iterations", "degree histograms", "item recommendations with exact Jaccard fractions",
+      "empty graphs and retractions", "independent full recomputation",
+    ]),
+    "status": @json.to_json("passed"),
+  }
+  let json_val = Json::object(summary)
+  @fs.write_text("validation/results.json", json_val.stringify(indent=2) + "\n")
+  println(json_val.stringify())
+}

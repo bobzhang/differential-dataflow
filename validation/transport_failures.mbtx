@@ -1,0 +1,248 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn be_u32(v : UInt32) -> Bytes {
+  let buf = Buffer(capacity=4)
+  buf.write_uint_be(v)
+  buf.to_bytes()
+}
+
+///|
+fn read_be_u32(data : Bytes) -> UInt32 {
+  let b0 = data[0].to_uint()
+  let b1 = data[1].to_uint()
+  let b2 = data[2].to_uint()
+  let b3 = data[3].to_uint()
+  (b0 << 24) | (b1 << 16) | (b2 << 8) | b3
+}
+
+///|
+async fn pick_port() -> UInt16 {
+  let server = @socket.TcpServer::TcpServer(@socket.Addr::parse("127.0.0.1:0"))
+  let port = server.local_addr().port
+  server.close()
+  port
+}
+
+///|
+async fn connect_retry(port : UInt16) -> @socket.Tcp {
+  let addr = @socket.Addr::parse("127.0.0.1:\{port}")
+  let deadline = @async.now() + 10000L
+  for ;; {
+    try {
+      return @async.with_timeout(2000, () => @socket.Tcp::connect(addr))
+    } catch {
+      err => {
+        if @async.now() >= deadline {
+          raise err
+        }
+        @async.sleep(10)
+      }
+    }
+  }
+}
+
+///|
+async fn send_frame(sock : @socket.Tcp, payload : BytesView) -> Unit {
+  let buf = Buffer(capacity=4 + payload.length())
+  buf.write_uint_be(payload.length().reinterpret_as_uint())
+  buf.write_bytesview(payload)
+  sock.write(buf.to_bytes()[:])
+}
+
+///|
+async fn receive_frame(sock : @socket.Tcp) -> Bytes {
+  let hdr = sock.read_exactly(4)
+  let len = read_be_u32(hdr).reinterpret_as_int()
+  sock.read_exactly(len)
+}
+
+///|
+async fn run_failure(bin : String, kind : String) -> Unit {
+  let port = pick_port()
+  @async.with_task_group(group => {
+    let proc = @process.spawn(
+      group,
+      bin,
+      ["0", port.to_string(), "1", "2", "timeout"],
+      stdout=Collect,
+      stderr=Collect,
+      cancel_handler=@process.hard_cancel(),
+      accepted_exit_code=_ => true,
+      no_wait=true,
+    )
+    let stdout_task = group.spawn(no_wait=true, () => {
+      defer proc.stdout.close()
+      proc.stdout.text.read_all()
+    })
+    let stderr_task = group.spawn(no_wait=true, () => {
+      defer proc.stderr.close()
+      proc.stderr.text.read_all()
+    })
+    defer proc.cancel()
+    let client = connect_retry(port)
+    let mut closed = false
+    defer (if !closed { client.close() })
+    match kind {
+      "oversized" => client.write(be_u32(0xffffffffU)[:])
+      "invalid-utf8" => send_frame(client, b"\xff"[:])
+      "truncated-header" => {
+        client.write(b"\x00\x00"[:])
+        client.close()
+        closed = true
+      }
+      "deadline" => {
+        let buf = Buffer(capacity=5)
+        buf.write_uint_be(32U)
+        buf.write_bytesview(b"["[:])
+        client.write(buf.to_bytes()[:])
+      }
+      "wrong-peer" =>
+        send_frame(client, b"[\"moon-differential-tcp/1\",0,2]"[:])
+      _ => {
+        send_frame(client, b"[\"moon-differential-tcp/1\",1,2]"[:])
+        check(receive_frame(client) == b"ready", "\{kind}: expected ready")
+        match kind {
+          "truncated-body" => {
+            let buf = Buffer(capacity=5)
+            buf.write_uint_be(32U)
+            buf.write_bytesview(b"["[:])
+            client.write(buf.to_bytes()[:])
+            client.close()
+            closed = true
+          }
+          "protocol" => {
+            send_frame(client, b"[]"[:])
+            let _ = receive_frame(client)
+          }
+          "graph" => {
+            let envelope = b"[\"moon-differential/4\",\"0\",1,2,[[],0],[],[],false,[],[]]"
+            send_frame(client, envelope[:])
+            let _ = receive_frame(client)
+          }
+          _ => fail_msg("unknown failure kind: \{kind}")
+        }
+      }
+    }
+    let (exit_code, stdout, stderr) = @async.with_timeout(3_000, () => {
+      let code = proc.wait()
+      let out = stdout_task.wait()
+      let err = stderr_task.wait()
+      (code, out, err)
+    })
+    let combined = stdout + stderr
+    check(
+      !combined.contains("AddressSanitizer") &&
+      !combined.contains("LeakSanitizer"),
+      "\{kind}: sanitizer failure: \{combined}",
+    )
+    check(
+      exit_code == 1,
+      "\{kind}: expected exit code 1, got \{exit_code}, out=\{stdout}, err=\{stderr}",
+    )
+    check(
+      combined.contains("TransportError") || combined.contains("ClusterError"),
+      "\{kind}: expected TransportError or ClusterError, got \{combined}",
+    )
+  })
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut bin = "_build/native/release/build/validation/cluster/cluster.exe"
+  let mut build = true
+  let mut i = 1
+  while i < args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      "--bin" => {
+        i += 1
+        check(i < args.length(), "missing value for --bin")
+        bin = args[i]
+      }
+      other => fail_msg("unknown argument: \{other}")
+    }
+    i += 1
+  }
+  if build {
+    let _ = @process.run(
+      "moon",
+      ["build", "--target", "native", "--release", "validation/cluster"],
+      accepted_exit_code=code => code == 0,
+    )
+  }
+  let cases = [
+    "oversized", "invalid-utf8", "truncated-header", "truncated-body", "deadline",
+    "wrong-peer", "protocol", "graph",
+  ]
+  for kind in cases {
+    run_failure(bin, kind)
+  }
+  let port = pick_port()
+  @async.with_task_group(group => {
+    let procs = []
+    for peer in [1, 0] {
+      let proc = @process.spawn(
+        group,
+        bin,
+        [peer.to_string(), port.to_string(), "200000", "2", "wire"],
+        stdout=Collect,
+        stderr=Collect,
+        cancel_handler=@process.hard_cancel(),
+        accepted_exit_code=_ => true,
+        no_wait=true,
+      )
+      let out_t = group.spawn(no_wait=true, () => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let err_t = group.spawn(no_wait=true, () => {
+        defer proc.stderr.close()
+        proc.stderr.text.read_all()
+      })
+      procs.push((proc, out_t, err_t))
+    }
+    defer (for p in procs {
+      p.0.cancel()
+    })
+    for p in procs {
+      let (code, out, err) = @async.with_timeout(30_000, () => {
+        let c = p.0.wait()
+        let o = p.1.wait()
+        let e = p.2.wait()
+        (c, o, e)
+      })
+      check(
+        code == 0 && out.trim() == "wire-ok",
+        "wire round-trip failed: code=\{code} out=\{out} err=\{err}",
+      )
+    }
+  })
+  let summary : Map[String, Json] = {
+    "fault_cases": @json.to_json(cases),
+    "large_unicode_round_trip": @json.to_json("passed"),
+    "status": @json.to_json("passed"),
+  }
+  println(Json::object(summary).stringify())
+}

@@ -1,0 +1,188 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn split_lines(s : String) -> Array[String] {
+  if s.is_empty() {
+    return []
+  }
+  let lines : Array[String] = []
+  let trimmed = if s.has_suffix("\n") { s[:s.length() - 1] } else { s[:] }
+  for part in trimmed.split("\n") {
+    let line = if part.has_suffix("\r") {
+      part[:part.length() - 1].to_owned()
+    } else {
+      part.to_owned()
+    }
+    lines.push(line)
+  }
+  lines
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @async.with_timeout(180_000, () => {
+    @process.run(cmd, args, accepted_exit_code=code => code == 0)
+  })
+}
+
+///|
+async fn run_with_input(
+  cmd : String,
+  args : Array[String],
+  input : String,
+) -> Array[String] {
+  let mut out = ""
+  @async.with_timeout(180_000, () => {
+    @async.with_task_group(group => {
+      let proc = @process.spawn(
+        group,
+        cmd,
+        args,
+        stdin=FeedFromParent,
+        stdout=Collect,
+        stderr=Inherit,
+        accepted_exit_code=code => code == 0,
+      )
+      group.spawn_bg(() => {
+        defer proc.stdin.close()
+        proc.stdin.text.write(input)
+      })
+      let stdout_task = group.spawn(() => {
+        defer proc.stdout.close()
+        proc.stdout.text.read_all()
+      })
+      let _ = proc.wait()
+      out = stdout_task.wait()
+    })
+  })
+  split_lines(out)
+}
+
+///|
+fn hex_nibble(c : UInt16) -> Int32 raise Failure {
+  if c >= '0'.to_int().to_uint16() && c <= '9'.to_int().to_uint16() {
+    (c - '0'.to_int().to_uint16()).to_int()
+  } else if c >= 'a'.to_int().to_uint16() && c <= 'f'.to_int().to_uint16() {
+    (c - 'a'.to_int().to_uint16()).to_int() + 10
+  } else if c >= 'A'.to_int().to_uint16() && c <= 'F'.to_int().to_uint16() {
+    (c - 'A'.to_int().to_uint16()).to_int() + 10
+  } else {
+    raise Failure::Failure("invalid hex digit")
+  }
+}
+
+///|
+fn from_hex(s : StringView) -> Bytes raise Failure {
+  check(s.length() % 2 == 0, "odd hex string length")
+  let buf = Buffer(capacity=s.length() / 2)
+  for i = 0; i < s.length(); i = i + 2 {
+    let hi = hex_nibble(s.code_unit_at(i))
+    let lo = hex_nibble(s.code_unit_at(i + 1))
+    buf.write_byte(((hi << 4) | lo).to_byte())
+  }
+  buf.to_bytes()
+}
+
+///|
+fn read_le_u64(data : BytesView, offset : Int32) -> UInt64 {
+  let mut v = 0UL
+  for i in 0..<8 {
+    v = v | (data[offset + i].to_uint64() << (i * 8))
+  }
+  v
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut build = true
+  for i in 1..<args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      other => fail_msg("unknown argument: \{other}")
+    }
+  }
+  if build {
+    run_checked("cargo", [
+      "build", "--release", "--locked", "--manifest-path", "validation/rust/Cargo.toml",
+    ])
+    run_checked("moon", ["build", "--release", "--target", "js"])
+  }
+  let input_buf = StringBuilder()
+  for seed in 1..<=64 {
+    input_buf.write_string("\{seed}\n")
+  }
+  let inputs = input_buf.to_string()
+  let rust = run_with_input(
+    "validation/rust/target/release/differential-reference-check",
+    ["columnar_bytes"],
+    inputs,
+  )
+  let moon = run_with_input(
+    "node",
+    ["validation/run.cjs", "columnar_bytes"],
+    inputs,
+  )
+  check(rust.length() == 64 && moon.length() == 64, "unexpected output count")
+  for seed in 1..<=64 {
+    let r = rust[seed - 1]
+    let m = moon[seed - 1]
+    check(r == m, "columnar binary encoding differs seed=\{seed}")
+    let fixtures : Array[StringView] = r.split("|").collect()
+    check(fixtures.length() == 4, "expected 4 fixtures seed=\{seed}")
+    for encoded in fixtures {
+      let data = from_hex(encoded)
+      let lengths : Array[UInt64] = [
+        read_le_u64(data[:], 0),
+        read_le_u64(data[:], 8),
+        read_le_u64(data[:], 16),
+        read_le_u64(data[:], 24),
+      ]
+      let mut total = 32UL
+      for length in lengths {
+        total += length
+      }
+      check(total == data.length().to_uint64(), "outer length table mismatch")
+      let mut offset = 32
+      for length in lengths {
+        let len_i = length.to_int()
+        let column = data[offset:offset + len_i]
+        let header = read_le_u64(column, 0)
+        check(
+          header % 8UL == 0UL && 16UL <= header && header <= length,
+          "invalid column header",
+        )
+        let num_ends = (header / 8UL).to_int()
+        let mut lower = header
+        for k in 1..<num_ends {
+          let end = read_le_u64(column, k * 8)
+          check(lower <= end && end <= length, "invalid slice end offset")
+          lower = (end + 7UL) / 8UL * 8UL
+        }
+        check(lower == length, "trailing unaligned column bytes")
+        offset += len_i
+      }
+    }
+  }
+  println(
+    "Columnar binary encoding passed: 256 byte-identical Rust fixtures, independent framing validation, and both decoders round-trip strings, products, signed integers, packed booleans, vectors, units and durations",
+  )
+}

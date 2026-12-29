@@ -1,0 +1,257 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/sorted_set",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn check(cond : Bool, msg : String) -> Unit raise Failure {
+  if !cond {
+    fail_msg(msg)
+  }
+}
+
+///|
+fn le_u32(v : UInt32) -> Bytes {
+  let buf = Buffer(capacity=4)
+  buf.write_uint_le(v)
+  buf.to_bytes()
+}
+
+///|
+fn read_le_u32(data : Bytes, offset : Int32) -> UInt32 {
+  let b0 = data[offset].to_uint()
+  let b1 = data[offset + 1].to_uint()
+  let b2 = data[offset + 2].to_uint()
+  let b3 = data[offset + 3].to_uint()
+  b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+}
+
+///|
+fn checksum(data : BytesView) -> UInt32 {
+  let mut h : UInt32 = 2166136261U
+  for b in data {
+    h = (h ^ b.to_uint()) * 16777619U
+  }
+  h
+}
+
+///|
+fn frame(data : BytesView) -> Bytes {
+  let buf = Buffer(capacity=12 + data.length())
+  buf.write_bytesview(b"DDC1"[:])
+  buf.write_uint_le(data.length().reinterpret_as_uint())
+  buf.write_uint_le(checksum(data))
+  buf.write_bytesview(data)
+  buf.to_bytes()
+}
+
+///|
+async fn run_journal(
+  bin : String,
+  mode : String,
+  path : String,
+  ok~ : Bool = true,
+) -> String {
+  let res = @async.with_timeout(30_000, () => {
+    @process.run(bin, [mode, path], stdout=Collect, stderr=Collect, accepted_exit_code=_ => {
+      true
+    })
+  })
+  let stdout = res.stdout_text()
+  let stderr = res.stderr_text()
+  check(
+    !stderr.contains("AddressSanitizer") && !stderr.contains("LeakSanitizer"),
+    "sanitizer error: \{stderr}",
+  )
+  check(
+    (res.exit_code == 0) == ok,
+    "mode=\{mode} exit=\{res.exit_code} ok=\{ok} stdout=\{stdout} stderr=\{stderr}",
+  )
+  stdout.trim().to_owned()
+}
+
+///|
+async fn replay(
+  bin : String,
+  path : String,
+) -> (Bool, Bool, Array[(String, String, String)]) {
+  let text = run_journal(bin, "read", path)
+  let parsed = @json.parse(text)
+  let (completed, done, rows) : (Bool, Bool, Array[(String, String, String)]) = @json.from_json(
+    parsed,
+  )
+  rows.sort_by(fn(a, b) {
+    let ta = @string.parse_int64(a.1) catch { _ => 0L }
+    let tb = @string.parse_int64(b.1) catch { _ => 0L }
+    let c1 = ta.compare(tb)
+    if c1 != 0 {
+      return c1
+    }
+    let c2 = a.0.compare(b.0)
+    if c2 != 0 {
+      return c2
+    }
+    let da = @string.parse_int64(a.2) catch { _ => 0L }
+    let db = @string.parse_int64(b.2) catch { _ => 0L }
+    da.compare(db)
+  })
+  (completed, done, rows)
+}
+
+///|
+fn main {
+  let args = @env.args()
+  let mut bin = "_build/native/release/build/validation/journal/journal.exe"
+  let mut build = true
+  let mut i = 1
+  while i < args.length() {
+    match args[i] {
+      "--no-build" => build = false
+      "--bin" => {
+        i += 1
+        check(i < args.length(), "missing value for --bin")
+        bin = args[i]
+      }
+      other => fail_msg("unknown argument: \{other}")
+    }
+    i += 1
+  }
+  if build {
+    let _ = @process.run(
+      "moon",
+      ["build", "--release", "--target", "native", "validation/journal"],
+      accepted_exit_code=code => code == 0,
+    )
+  }
+  let directory = @fs.tmpdir(prefix="dd-journal-")
+  defer @fs.remove(directory, recursive=true, allow_missing=true)
+  let path = "\{directory}/capture"
+  check(
+    run_journal(bin, "write", path) == "written",
+    "write did not return written",
+  )
+  let expected_rows : Array[(String, String, String)] = []
+  for epoch in 0..<24 {
+    expected_rows.push(("数据\u0000", epoch.to_string(), "9007199254740993"))
+  }
+  let (c0, d0, r0) = replay(bin, path)
+  check(c0 && d0 && r0 == expected_rows, "initial replay mismatch")
+  let original = @fs.read_binary(path)
+  let _ = run_journal(bin, "write", path, ok=false)
+  check(@fs.read_binary(path) == original, "exclusive create overwrote the log")
+  let _ = run_journal(bin, "closed", path, ok=false)
+  let _ = run_journal(bin, "readonly", path, ok=false)
+  let live = "\{directory}/live"
+  check(run_journal(bin, "follow", live) == "followed", "follow failed")
+  let (c1, d1, r1) = replay(bin, live)
+  check(c1 && d1 && r1 == expected_rows, "live replay mismatch")
+
+  let ends : Array[Int32] = []
+  let messages : Array[Json] = []
+  let mut offset = 0
+  while offset < original.length() {
+    check(original[offset:offset + 4] == b"DDC1"[:], "bad magic header")
+    let size = read_le_u32(original, offset + 4).reinterpret_as_int()
+    let digest = read_le_u32(original, offset + 8)
+    let payload = original[offset + 12:offset + 12 + size]
+    check(checksum(payload) == digest, "checksum mismatch")
+    let msg = @json.parse(@utf8.decode(payload))
+    messages.push(msg)
+    offset += size + 12
+    ends.push(offset)
+  }
+  check(
+    messages.length() == 49,
+    "expected 49 messages, got \{messages.length()}",
+  )
+  match messages[48] {
+    Array(arr) =>
+      match arr[3] {
+        Array(inner) =>
+          check(inner.is_empty(), "final progress frontier not empty")
+        _ => fail_msg("final message[3] is not an array")
+      }
+    _ => fail_msg("final message is not an array")
+  }
+
+  let cut_set : @sorted_set.SortedSet[Int32] = @sorted_set.SortedSet([])
+  for c in 0..<=ends[1] {
+    cut_set.insert(c)
+  }
+  for e in ends {
+    cut_set.insert(e - 1)
+    cut_set.insert(e)
+  }
+  let cuts = cut_set.to_array()
+  let broken = "\{directory}/broken"
+  for cut in cuts {
+    @fs.write_binary(broken, original[:cut])
+    let (completed, done, rows) = replay(bin, broken)
+    let mut received = 0
+    for idx = 0; idx < 48; idx = idx + 2 {
+      if ends[idx] <= cut {
+        received += 1
+      }
+    }
+    let expected_slice = expected_rows[:received].to_owned()
+    check(
+      rows == expected_slice,
+      "cut=\{cut} received=\{received} rows_len=\{rows.length()}",
+    )
+    let at_end = cut == original.length()
+    check(
+      completed == at_end && done == at_end,
+      "cut=\{cut} completion mismatch",
+    )
+  }
+
+  let corrupt_cases : Array[Bytes] = [
+    {
+      let buf = Buffer()
+      buf.write_bytesview(b"bad!"[:])
+      buf.write_bytesview(original[4:])
+      buf.to_bytes()
+    },
+    {
+      let buf = Buffer()
+      buf.write_bytesview(original[:8])
+      buf.write_bytesview(b"\x00\x00\x00\x00"[:])
+      buf.write_bytesview(original[12:])
+      buf.to_bytes()
+    },
+    {
+      let buf = Buffer()
+      buf.write_bytesview(b"DDC1"[:])
+      buf.write_bytesview(le_u32(0xffffffffU)[:])
+      buf.write_bytesview(le_u32(0U)[:])
+      buf.to_bytes()
+    },
+    frame(b"\xff"[:]),
+    frame(b"not json"[:]),
+    frame(b"[]"[:]),
+    frame(
+      b"[\"moon-differential-capture/1\",\"progress\",[\"2\"],[\"1\"],[]]"[:],
+    ),
+  ]
+  for corrupt in corrupt_cases {
+    @fs.write_binary(broken, corrupt[:])
+    let _ = run_journal(bin, "read", broken, ok=false)
+    check(run_journal(bin, "poison", broken) == "poisoned", "poison failed")
+  }
+  println(
+    "Capture journals passed: 24 persisted epochs, live tailing, \{cuts.length()} truncation cuts, 7 corruption cases, exclusive creation and closed/read-only errors",
+  )
+}

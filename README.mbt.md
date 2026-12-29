@@ -453,12 +453,12 @@ moon fmt --check
 moon check --target all --warn-list +unnecessary_annotation --deny-warn
 moon test --target all
 # Restore pinned references using UPSTREAM.md first:
-python3 validation/compare.py
-python3 validation/cluster_compare.py
-python3 validation/transport_failures.py
-python3 validation/journal_check.py
+moon run --target native validation/compare.mbtx
+moon run --target native validation/cluster_compare.mbtx
+moon run --target native validation/transport_failures.mbtx
+moon run --target native validation/journal_check.mbtx
 # Optional Clang ASan/LSan validation:
-python3 validation/sanitize_cluster.py
+moon run --target native validation/sanitize_cluster.mbtx
 ```
 
 The pinned Rust comparisons cover:

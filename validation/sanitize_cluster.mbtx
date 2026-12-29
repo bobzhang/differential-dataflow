@@ -1,0 +1,194 @@
+----
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+fn fail_msg(msg : String) -> Unit raise Failure {
+  raise Failure::Failure(msg)
+}
+
+///|
+fn parent_dir(path : String) -> String {
+  let mut idx = path.length() - 1
+  while idx > 0 && path.code_unit_at(idx) == '/'.to_int().to_uint16() {
+    idx -= 1
+  }
+  while idx >= 0 && path.code_unit_at(idx) != '/'.to_int().to_uint16() {
+    idx -= 1
+  }
+  if idx <= 0 {
+    "/"
+  } else {
+    path[:idx].to_owned()
+  }
+}
+
+///|
+async fn which_cmd(name : String) -> String? {
+  let res = @process.run("which", [name], stdout=Collect, stderr=Discard, accepted_exit_code=_ => {
+    true
+  })
+  if res.exit_code != 0 {
+    return None
+  }
+  let out = res.stdout_text().trim().to_owned()
+  if out.is_empty() {
+    None
+  } else {
+    Some(out)
+  }
+}
+
+///|
+async fn run_checked(cmd : String, args : Array[String]) -> Unit {
+  let _ = @process.run(cmd, args, accepted_exit_code=code => code == 0)
+}
+
+///|
+fn build_asan_args(
+  moon_home : String,
+  main_c : String,
+  extra_c : String,
+  output : String,
+) -> Array[String] {
+  let runtime = "\{moon_home}/lib/runtime"
+  let args : Array[String] = [
+    "-O1",
+    "-g",
+    "-fsanitize=address",
+    "-fno-omit-frame-pointer",
+    "-DMOONBIT_ALLOCATOR=1",
+    "-I",
+    "\{moon_home}/include",
+    main_c,
+    extra_c,
+    "\{runtime}/runtime.c",
+    "\{runtime}/backtrace.c",
+    "\{runtime}/env.c",
+    "\{runtime}/sync_io.c",
+    "\{runtime}/utf.c",
+    "\{moon_home}/lib/moonbit_simdutf.o",
+    "\{moon_home}/lib/simdutf.o",
+    "\{moon_home}/lib/libbacktrace.a",
+  ]
+  match @async.platform {
+    MacOS => args.push("-lc++")
+    _ => args.push("-lstdc++")
+  }
+  args.push("-lm")
+  args.push("-o")
+  args.push(output)
+  args
+}
+
+///|
+fn main {
+  run_checked("moon", [
+    "build", "--target", "native", "--release", "validation/cluster",
+  ])
+  let moon_home = match @env.get_env_var("MOON_HOME") {
+    Some(v) => v
+    None =>
+      match which_cmd("moon") {
+        Some(moon_bin) => {
+          let resolved = @fs.realpath(moon_bin)
+          parent_dir(parent_dir(resolved))
+        }
+        None => {
+          fail_msg("could not locate moon binary; set MOON_HOME")
+          ""
+        }
+      }
+  }
+  let compiler = match @env.get_env_var("ASAN_CC") {
+    Some(cc) => cc
+    None =>
+      if @fs.exists("/opt/homebrew/opt/llvm/bin/clang") {
+        "/opt/homebrew/opt/llvm/bin/clang"
+      } else {
+        match which_cmd("clang") {
+          Some(cc) => cc
+          None => {
+            fail_msg("AddressSanitizer requires clang; set ASAN_CC to its path")
+            ""
+          }
+        }
+      }
+  }
+  @fs.mkdir("_build/sanitizer", recursive=true, allow_existing=true)
+  let cluster_out = "_build/sanitizer/cluster.exe"
+  run_checked(
+    compiler,
+    build_asan_args(
+      moon_home, "_build/native/release/build/validation/cluster/cluster.c", "transport/tcp.c",
+      cluster_out,
+    ),
+  )
+  // All instrumented sources above retain frame pointers. Use ASan's fast
+  // allocation-stack unwinder: the slow unwinder made this allocation-heavy
+  // suite take over 80 minutes on Linux, without adding memory checks.
+  if @env.get_env_var("ASAN_OPTIONS") is None {
+    @env.set_env_var("ASAN_OPTIONS", "detect_leaks=1:fast_unwind_on_malloc=1")
+  }
+  // Exercise row and columnar shared graph indexes and live imported views,
+  // with normal closure and disposal while input capabilities are still alive.
+  run_checked("moon", [
+    "build", "--target", "native", "--release", "validation/lifetimes",
+  ])
+  let lifetime_out = "_build/sanitizer/lifetimes.exe"
+  run_checked(
+    compiler,
+    build_asan_args(
+      moon_home, "_build/native/release/build/validation/lifetimes/lifetimes.c",
+      "transport/tcp.c", lifetime_out,
+    ),
+  )
+  run_checked(lifetime_out, [])
+
+  run_checked("moon", [
+    "build", "--target", "native", "--release", "validation/spill",
+  ])
+  let spill_out = "_build/sanitizer/spill.exe"
+  run_checked(
+    compiler,
+    build_asan_args(
+      moon_home, "_build/native/release/build/validation/spill/spill.c", "spill_file/file.c",
+      spill_out,
+    ),
+  )
+  run_checked(spill_out, [])
+
+  run_checked("moon", [
+    "build", "--target", "native", "--release", "validation/journal",
+  ])
+  let journal_out = "_build/sanitizer/journal.exe"
+  run_checked(
+    compiler,
+    build_asan_args(
+      moon_home, "_build/native/release/build/validation/journal/journal.c", "capture_journal/journal.c",
+      journal_out,
+    ),
+  )
+  run_checked("moon", [
+    "run", "--target", "native", "validation/journal_check.mbtx", "--", "--no-build",
+    "--bin", journal_out,
+  ])
+  run_checked("moon", [
+    "run", "--target", "native", "validation/cluster_compare.mbtx", "--", "--sanitize-bin",
+    cluster_out,
+  ])
+  run_checked("moon", [
+    "run", "--target", "native", "validation/transport_failures.mbtx", "--", "--no-build",
+    "--bin", cluster_out,
+  ])
+  run_checked("moon", [
+    "run", "--target", "native", "validation/async_transport.mbtx", "--", "--no-build",
+    "--bin", cluster_out,
+  ])
+  println("AddressSanitizer and LeakSanitizer checks passed")
+}
