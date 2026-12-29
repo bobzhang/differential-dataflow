@@ -1,5 +1,5 @@
 ///|
-fn main raise {
+fn main {
   let args = @env.args()
   let mode = args[1]
   let path = args[2]
